@@ -122,15 +122,21 @@ def get_ticket_sla(connection, ticket_id):
     return dict(zip(column_names, row))
 
 
+def _to_milliseconds(value):
+    """Match the precision shared by the dashboard and stored SLA reader."""
+    return value.replace(microsecond=value.microsecond // 1000 * 1000)
+
+
+def _stored_text(value):
+    return value.isoformat(timespec="milliseconds" if value.microsecond else "seconds")
+
+
 def create_ticket_sla(
     connection, ticket_id, priority, created_at
 ):
     """Insert an SLA deadline for an existing ticket."""
 
-    deadline = calculate_deadline(
-        created_at,
-        priority
-    )
+    deadline = _to_milliseconds(calculate_deadline(created_at, priority))
 
     connection.execute("""
         INSERT INTO ticket_sla (
@@ -141,7 +147,7 @@ def create_ticket_sla(
         VALUES (?, ?, ?)
     """, (
         ticket_id,
-        deadline.isoformat(),
+        _stored_text(deadline),
         "calendar-hours-v1"
     ))
 
@@ -158,9 +164,7 @@ def record_first_response(
         "responded_at"
     )
 
-    response_utc = responded_at.astimezone(
-        timezone.utc
-    )
+    response_utc = _to_milliseconds(responded_at.astimezone(timezone.utc))
 
     cursor = connection.execute("""
         UPDATE ticket_sla
@@ -168,7 +172,7 @@ def record_first_response(
         WHERE ticket_id = ?
           AND first_response_at IS NULL
     """, (
-        response_utc.isoformat(),
+        _stored_text(response_utc),
         ticket_id
     ))
 

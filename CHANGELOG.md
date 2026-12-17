@@ -18,6 +18,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gunicorn 26.2.0 → 27.0.1 (#18), with `requirements.lock` regenerated to match. Gunicorn 27 refuses a request whose `Transfer-Encoding` does not end with `chunked` (400); Caddy never sends one. The rest of the release fixes workers the helpdesk does not use (ASGI, gthread), and every setting in `deploy/gunicorn.conf.py` is unchanged.
 
 ### Fixed
+- Keep fractional SLA deadlines and first responses readable by saving them at millisecond precision.
 - Website: after an update, a returning visitor could get the new page with the old cached stylesheet, and the footer collapsed into a one-letter column until the cache expired. Stylesheet and script links now carry a version from the file's contents (`?v=`), written by `website/tools/stamp_assets.py` and enforced by `check_site.py`.
 
 ## [1.0.1] - 2026-12-01

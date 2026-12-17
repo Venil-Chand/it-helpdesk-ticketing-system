@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from sla_storage import (
     initialize_sla_schema,
+    get_ticket_sla_status,
     get_ticket_sla,
     create_ticket_sla,
     record_first_response
@@ -41,6 +42,20 @@ class TestSLALifecycle(unittest.TestCase):
 
     def tearDown(self):
         self.conn.close()
+
+    def test_fractional_deadline_and_response_round_trip(self):
+        created = self.created.replace(microsecond=123456)
+        due = create_ticket_sla(self.conn, 1, "Critical", created)
+        expected = self.created.replace(hour=9, microsecond=123000)
+        pending = get_ticket_sla_status(self.conn, 1, now=expected)
+        self.assertEqual(due, expected)
+        self.assertEqual(pending["status"], "Overdue")
+
+        late = expected + timedelta(microseconds=1500)
+        self.assertTrue(record_first_response(self.conn, 1, late))
+        result = get_ticket_sla_status(self.conn, 1, now=late)
+        self.assertEqual(result["first_response_at"], "2026-11-17T09:00:00.124+00:00")
+        self.assertEqual(result["status"], "Breached")
 
     def test_create_deadline(self):
         with self.conn:
