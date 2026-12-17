@@ -907,7 +907,7 @@ YYYY-MM-DD HH:MM:SS     (a T or a space between date and time)
   optional Z or +HH:MM / -HH:MM    offset up to 14:59; none means UTC
 ```
 
-This covers everything the application writes. Text without an offset (like SQLite's `CURRENT_TIMESTAMP`) is UTC; text with `+05:30`, `-05:00` or `Z` is converted to UTC. Anything else, such as `"2461000"`, `"now"`, a date without a time, or an impossible date, is unreadable: the ticket page, the dashboard and the CSV all show **Not Tracked**. The rule lives in `sla_storage.py` as a Python regular expression and a matching list of SQL `GLOB` patterns, and 62,700 generated values were checked to give identical results on both sides. Stored values are never rewritten; an unreadable row simply stays Not Tracked.
+New SLA deadlines and first responses are truncated to milliseconds before storage. Responses in the same millisecond as the deadline count as on time. Text without an offset (like SQLite's `CURRENT_TIMESTAMP`) is UTC; text with `+05:30`, `-05:00` or `Z` is converted to UTC. Anything else, such as `"2461000"`, `"now"`, a date without a time, or an impossible date, is unreadable: the ticket page, the dashboard and the CSV all show **Not Tracked**. The rule lives in `sla_storage.py` as a Python regular expression and a matching list of SQL `GLOB` patterns, and 62,700 generated values were checked to give identical results on both sides. Stored values are never rewritten; an unreadable row simply stays Not Tracked.
 
 ### SLA and ticket ownership
 
@@ -1105,7 +1105,7 @@ python -m unittest tests.test_search_route -v
 | `test_ticket_history_routes.py` | 16 | History shown only to users who may view the ticket |
 | `test_ticket_history_view.py` | 6 | Timeline rendering |
 | `test_sla.py` | 13 | Deadline calculation and SLA status rules |
-| `test_sla_lifecycle.py` | 8 | Storing deadlines and first responses |
+| `test_sla_lifecycle.py` | 9 | Storing deadlines and first responses |
 | `test_sla_status.py` | 6 | SLA status lookup and UTC parsing |
 | `test_sla_integration.py` | 44 | SLA creation, first responses, rollback and the ticket page |
 | `test_sla_dashboard_db.py` | 36 | SLA classification in SQL, boundaries, stored formats, counts, filters, pagination and query plans |
