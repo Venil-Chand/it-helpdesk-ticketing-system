@@ -262,6 +262,8 @@ def _readable_timestamp_sql(column):
 
     return (
         f"(typeof({column}) = 'text'"
+        # SQLite GLOB and date functions stop at an embedded NUL.
+        f" AND instr({column}, char(0)) = 0"
         f" AND ({shapes})"
         f" AND substr({column}, 12, 2) < '24'"
         f" AND julianday({column}) IS NOT NULL"

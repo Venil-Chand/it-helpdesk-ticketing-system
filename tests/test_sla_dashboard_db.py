@@ -266,6 +266,10 @@ class TestUnreadableSlaRows(SlaDatabaseTestCase):
     def test_unreadable_values_are_not_tracked(self):
         cases = {
             "garbage deadline": dict(due="not a date"),
+            "embedded NUL in deadline": dict(due="2026-01-01 10:00:00\x00extra"),
+            "embedded NUL in response": dict(
+                due=NOW, responded="2026-01-01T10:00:00Z\x00extra"
+            ),
             "empty deadline": dict(due=""),
             "garbage response": dict(due=NOW - timedelta(hours=1),
                                      responded="soon"),
