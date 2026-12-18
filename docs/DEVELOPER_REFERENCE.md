@@ -907,7 +907,7 @@ YYYY-MM-DD HH:MM:SS     (a T or a space between date and time)
   optional Z or +HH:MM / -HH:MM    offset up to 14:59; none means UTC
 ```
 
-New SLA deadlines and first responses are truncated to milliseconds before storage. Responses in the same millisecond as the deadline count as on time. Text without an offset (like SQLite's `CURRENT_TIMESTAMP`) is UTC; text with `+05:30`, `-05:00` or `Z` is converted to UTC. Anything else, such as `"2461000"`, `"now"`, a date without a time, or an impossible date, is unreadable: the ticket page, the dashboard and the CSV all show **Not Tracked**. The rule lives in `sla_storage.py` as a Python regular expression and a matching list of SQL `GLOB` patterns, and 62,700 generated values were checked to give identical results on both sides. Stored values are never rewritten; an unreadable row simply stays Not Tracked.
+New SLA deadlines and first responses are truncated to milliseconds before storage. Responses in the same millisecond as the deadline count as on time. Text without an offset (like SQLite's `CURRENT_TIMESTAMP`) is UTC; text with `+05:30`, `-05:00` or `Z` is converted to UTC. Anything else, such as `"2461000"`, `"now"`, a date without a time, an impossible date, or a timestamp containing a NUL character, is unreadable: the ticket page, the dashboard and the CSV all show **Not Tracked**. The rule lives in `sla_storage.py` as a Python regular expression and a matching list of SQL `GLOB` patterns, and 62,700 generated values were checked to give identical results on both sides. Stored values are never rewritten; an unreadable row simply stays Not Tracked.
 
 ### SLA and ticket ownership
 
