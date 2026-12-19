@@ -97,7 +97,7 @@ nano /root/helpdesk-staging.vars      # hostname, ACME email, tag and its commit
 bash /root/helpdesk-src/deploy/demo/install-demo-server.sh
 ```
 
-Updates use [`update-demo-server.sh`](../deploy/demo/update-demo-server.sh). It follows the runbook's *Updating to a new release* and switches back to the previous release by itself if the new one is not ready within 60 seconds. The comments at the top of each script give the exact commands.
+Updates use [`update-demo-server.sh`](../deploy/demo/update-demo-server.sh). It follows the runbook's *Updating to a new release* and switches back to the previous release by itself if the new one is not ready within 60 seconds. Readiness requires both the web endpoint and a running or paused heartbeat from the current notification worker PID. The comments at the top of each script give the exact commands.
 
 ## Install: follow the staging runbook, with these changes
 

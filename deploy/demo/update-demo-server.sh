@@ -43,11 +43,26 @@ PREVIOUS=$(readlink -f /opt/helpdesk/current)
 [[ $PREVIOUS != "$REL" ]] || die "$RELEASE_TAG is already the running release"
 [[ ! -e $REL ]] || die "$REL already exists; remove it or pick another release"
 
+# Type=simple can be active before its first heartbeat replaces STOPPED.
+worker_ready() {
+    local pid
+    pid=$(systemctl show --property=MainPID --value helpdesk-notifications.service) || return 1
+    [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
+    helpdesk-admin python -c '
+import sys
+from notifications import heartbeat
+status = heartbeat.read_status(heartbeat.heartbeat_path()) or {}
+ready = (status.get("pid") == int(sys.argv[1])
+         and status.get("state") in (heartbeat.RUNNING, heartbeat.PAUSED))
+sys.exit(0 if ready else 1)
+' "$pid"
+}
+
 healthy() {
     for _ in $(seq 1 12); do
         if curl -fsS --max-time 5 -H "Host: $STAGING_HOST" \
                 -H 'X-Forwarded-Proto: https' http://127.0.0.1:8000/readyz \
-                | grep -q '"status":"ready"'; then
+                | grep -q '"status":"ready"' && worker_ready; then
             return 0
         fi
         sleep 5

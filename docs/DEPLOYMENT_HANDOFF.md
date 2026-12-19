@@ -74,7 +74,7 @@ From [PRODUCTION_OPERATIONS.md §2 and §14](PRODUCTION_OPERATIONS.md#14-remaini
 
 | # | Finding | Recommendation |
 |---|---|---|
-| R1 | `helpdesk-web.service` has no `OnFailure=`; if it exhausts its restart limit (5 in 300 s) no alert unit runs, and `ops-check` does not test HTTP | Rely on the external uptime monitor (§3.5), or add `OnFailure=helpdesk-alert@%n.service` to the web unit in a future release |
+| R1 | The staged web unit lacked a failure alert. The updated template triggers the existing alert hook on failure. | Install the updated web and alert units, reload systemd and retain external uptime monitoring for HTTP failures. |
 | R2 | A notification worker killed outright is reported by `ops-check` only after its heartbeat is 20 minutes old | Acceptable with systemd's `Restart=on-failure`; keep the alert hook connected |
 | R3 | No per-account lockout; limits are per client address | Acceptable for an internal pilot behind the firewall; revisit with MFA |
 | R4 | No MFA | Required before any internet-facing production use, and a precondition for an 8-character minimum to meet NIST |

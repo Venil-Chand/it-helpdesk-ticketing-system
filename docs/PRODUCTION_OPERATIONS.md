@@ -547,10 +547,25 @@ in the journal.
 | backups_offsite | not configured, missing, or > 26 h old | |
 | restore_drill | none recorded, or last success > 8 days ago | last drill failed |
 | disk | < 10 % free | < 3 % free |
+| certificate (optional) | 14 days or less | 7 days or less, verification or connection failure |
+| memory (optional) | < 10 % available | < 3 % available or unreadable |
+
+Set `HELPDESK_CHECK_MEMORY=1` in the service environment to check Linux
+`MemAvailable` against `MemTotal` in `/proc/meminfo`. This measures host RAM,
+including reclaimable cache, and does not account for container limits.
+The default is off. Set it to `0` to disable the check.
+
+Set `HELPDESK_TLS_HOST=helpdesk.example.org` to your actual DNS name without
+a scheme or port. Omit the variable to disable this check. The command
+connects only to 127.0.0.1:443 with a five-second socket timeout, sends
+the hostname via SNI and verifies the certificate against the system
+trust store. For internal CAs, ensure the issuer is trusted by the service.
+The check measures the leaf certificate's lifetime. It does not test public
+DNS, an external load balancer or HTTP responses.
 
 ### Alerts
 
-`OnFailure=helpdesk-alert@%n.service` on the backup, drill, worker and
+`OnFailure=helpdesk-alert@%n.service` on the web, backup, drill, worker and
 ops-check units writes a `daemon.crit` journal entry and runs
 `/etc/helpdesk/alert-hook <unit>` if it exists. **Write that hook** for
 your alerting (it is site-specific); it must not print secrets.

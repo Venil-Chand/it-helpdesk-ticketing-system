@@ -266,6 +266,69 @@ class TestOpsCheck(MonitoringTestCase):
                          "backups_offsite", "restore_drill"):
             self.assertIn(expected, names)
 
+    def test_invalid_memory_setting_is_critical(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "invalid"}):
+            self.assert_level("memory", "CRITICAL", 2)
+
+    def test_local_certificate_expiry_thresholds(self):
+        now = datetime.now(timezone.utc)
+        with patch.dict(os.environ, {"HELPDESK_TLS_HOST": "helpdesk.example.org"}):
+            for days, expected in ((15, "OK"), (14, "WARNING"), (7, "CRITICAL"),
+                                   (0, "CRITICAL"), (-1, "CRITICAL")):
+                with self.subTest(days=days), patch.object(
+                        ops_cli, "_certificate_expiry", return_value=now + timedelta(days=days)):
+                    self.assertEqual(ops_cli.check_certificate(now)[0].level, expected)
+
+    def test_certificate_verification_errors_do_not_expose_details(self):
+        for error in (TimeoutError("private-marker"),
+                      ops_cli.ssl.SSLCertVerificationError("private-marker")):
+            with patch.dict(os.environ, {"HELPDESK_TLS_HOST": "helpdesk.example.org"}), \
+                    patch.object(ops_cli, "_certificate_expiry", side_effect=error):
+                result = self.assert_level("certificate", "CRITICAL", 2)
+                self.assertNotIn("private-marker", result.output)
+
+    def test_certificate_uses_verified_local_listener(self):
+        with patch.object(ops_cli.socket, "create_connection") as connect, \
+                patch.object(ops_cli.ssl, "create_default_context") as context:
+            tls = context.return_value.wrap_socket.return_value.__enter__.return_value
+            tls.getpeercert.return_value = {"notAfter": "Jan  1 00:00:00 2030 GMT"}
+            expiry = ops_cli._certificate_expiry("helpdesk.example.org")
+            self.assertEqual(expiry, datetime(2030, 1, 1, tzinfo=timezone.utc))
+            connect.assert_called_once_with(("127.0.0.1", 443), timeout=5)
+            context.return_value.wrap_socket.assert_called_once_with(
+                connect.return_value.__enter__.return_value, server_hostname="helpdesk.example.org")
+
+    def test_no_certificate_connection_by_default(self):
+        with patch.dict(os.environ):
+            os.environ.pop("HELPDESK_TLS_HOST", None)
+            with patch.object(ops_cli, "_certificate_expiry") as read:
+                self.assertEqual(ops_cli.check_certificate(datetime.now(timezone.utc)), [])
+                read.assert_not_called()
+
+    def test_memory_thresholds(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "1"}):
+            for free, level in ((100, "OK"), (99, "WARNING"), (30, "WARNING"),
+                                (29, "CRITICAL"), (0, "CRITICAL")):
+                info = f"MemTotal: 1000 kB\nMemFree: 0 kB\nMemAvailable: {free} kB"
+                with self.subTest(free=free), patch.object(ops_cli.Path, "read_text", return_value=info):
+                    result = ops_cli.check_memory()[0]
+                    self.assertEqual(result.level, level)
+
+    def test_memory_unavailable_or_invalid(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "1"}):
+            for info in ("", "MemTotal: 0 kB\nMemAvailable: 0 kB",
+                         "MemTotal: 100 kB\nMemAvailable: 110 kB"):
+                with patch.object(ops_cli.Path, "read_text", return_value=info):
+                    self.assertEqual(ops_cli.check_memory()[0].level, "CRITICAL")
+            with patch.object(ops_cli.Path, "read_text", side_effect=PermissionError):
+                self.assertEqual(ops_cli.check_memory()[0].level, "CRITICAL")
+
+    def test_memory_disabled_does_not_read_proc(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "0"}), \
+                patch.object(ops_cli.Path, "read_text") as read:
+            self.assertEqual(ops_cli.check_memory(), [])
+            read.assert_not_called()
+
     def test_no_backups(self):
         for name in os.listdir(self.backup_dir):
             if name.endswith((".hdbk", ".json")):
