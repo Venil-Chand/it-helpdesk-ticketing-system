@@ -19,6 +19,7 @@ What it checks (read-only; it never changes anything):
                        failures, changes saved without their notifications
     worker             the notification worker's heartbeat is fresh
     backups            newest backup age, off-server copy, last drill
+    certificate        verified local HTTPS certificate expiry (optional)
     memory             available Linux host memory (optional)
     disk               free space where the database and backups live
 
@@ -31,6 +32,8 @@ import json
 import os
 from pathlib import Path
 import shutil
+import socket
+import ssl
 import sqlite3
 import sys
 from dataclasses import asdict, dataclass
@@ -326,6 +329,33 @@ def check_backups(app, now):
     return results
 
 
+def _certificate_expiry(host):
+    """Check the certificate Caddy actually serves, using the OS trust store."""
+    context = ssl.create_default_context()
+    with socket.create_connection(("127.0.0.1", 443), timeout=5) as client:
+        with context.wrap_socket(client, server_hostname=host) as tls:
+            expires = tls.getpeercert()["notAfter"]
+    return datetime.fromtimestamp(ssl.cert_time_to_seconds(expires), timezone.utc)
+
+
+def check_certificate(now):
+    host = os.environ.get("HELPDESK_TLS_HOST")
+    if host is None:
+        return []
+    try:
+        remaining = (_certificate_expiry(host) - now).total_seconds()
+    except ssl.SSLCertVerificationError:
+        return [Result("certificate", CRITICAL, "HTTPS certificate verification failed")]
+    except (OSError, ValueError, KeyError, OverflowError):
+        return [Result("certificate", CRITICAL, "cannot check local HTTPS certificate")]
+
+    days = remaining / 86400
+    if days <= 0:
+        return [Result("certificate", CRITICAL, "HTTPS certificate expired")]
+    level = CRITICAL if days <= 7 else WARNING if days <= 14 else OK
+    return [Result("certificate", level, f"{days:.1f} days until expiry")]
+
+
 def check_memory():
     """Use Linux's estimate of available RAM, including reclaimable cache."""
     enabled = os.environ.get("HELPDESK_CHECK_MEMORY", "0")
@@ -401,6 +431,7 @@ def run_all(app, now=None):
         lambda: check_backups(app, now),
         lambda: check_disk(app),
         check_memory,
+        lambda: check_certificate(now),
     ):
         try:
             results.extend(check())

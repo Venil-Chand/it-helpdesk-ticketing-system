@@ -7,6 +7,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Check the verified certificate served by local Caddy when `HELPDESK_TLS_HOST` is set.
 - Add optional Linux host memory monitoring to `ops-check`.
 - Route failures of the example Gunicorn web unit through the existing systemd alert template.
 - `docs/PROJECT_STRUCTURE.md`: how the repository is organised, where to make a change, and how to work on it in VS Code.

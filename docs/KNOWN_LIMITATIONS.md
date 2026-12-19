@@ -14,7 +14,7 @@
 * **No "down" migrations.** Undoing a schema upgrade means restoring the
   pre-upgrade backup.
 * Host memory monitoring is opt-in and does not measure container limits.
-  Certificate expiry is not checked. The web unit alerts on failure, but an
+  Local certificate checks are optional. The web unit alerts on failure, but an
   external uptime check is still needed to detect a hung or unreachable site.
 * `ops-check` reports a notification worker that was killed outright only
   when its heartbeat is 20 minutes old (systemd restarts it at once).
