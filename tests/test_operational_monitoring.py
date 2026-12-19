@@ -266,6 +266,34 @@ class TestOpsCheck(MonitoringTestCase):
                          "backups_offsite", "restore_drill"):
             self.assertIn(expected, names)
 
+    def test_invalid_memory_setting_is_critical(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "invalid"}):
+            self.assert_level("memory", "CRITICAL", 2)
+
+    def test_memory_thresholds(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "1"}):
+            for free, level in ((100, "OK"), (99, "WARNING"), (30, "WARNING"),
+                                (29, "CRITICAL"), (0, "CRITICAL")):
+                info = f"MemTotal: 1000 kB\nMemFree: 0 kB\nMemAvailable: {free} kB"
+                with self.subTest(free=free), patch.object(ops_cli.Path, "read_text", return_value=info):
+                    result = ops_cli.check_memory()[0]
+                    self.assertEqual(result.level, level)
+
+    def test_memory_unavailable_or_invalid(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "1"}):
+            for info in ("", "MemTotal: 0 kB\nMemAvailable: 0 kB",
+                         "MemTotal: 100 kB\nMemAvailable: 110 kB"):
+                with patch.object(ops_cli.Path, "read_text", return_value=info):
+                    self.assertEqual(ops_cli.check_memory()[0].level, "CRITICAL")
+            with patch.object(ops_cli.Path, "read_text", side_effect=PermissionError):
+                self.assertEqual(ops_cli.check_memory()[0].level, "CRITICAL")
+
+    def test_memory_disabled_does_not_read_proc(self):
+        with patch.dict(os.environ, {"HELPDESK_CHECK_MEMORY": "0"}), \
+                patch.object(ops_cli.Path, "read_text") as read:
+            self.assertEqual(ops_cli.check_memory(), [])
+            read.assert_not_called()
+
     def test_no_backups(self):
         for name in os.listdir(self.backup_dir):
             if name.endswith((".hdbk", ".json")):

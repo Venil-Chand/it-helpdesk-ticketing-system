@@ -547,6 +547,12 @@ in the journal.
 | backups_offsite | not configured, missing, or > 26 h old | |
 | restore_drill | none recorded, or last success > 8 days ago | last drill failed |
 | disk | < 10 % free | < 3 % free |
+| memory (optional) | < 10 % available | < 3 % available or unreadable |
+
+Set `HELPDESK_CHECK_MEMORY=1` in the service environment to check Linux
+`MemAvailable` against `MemTotal` in `/proc/meminfo`. This measures host RAM,
+including reclaimable cache, and does not account for container limits.
+The default is off. Set it to `0` to disable the check.
 
 ### Alerts
 

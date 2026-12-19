@@ -19,6 +19,7 @@ What it checks (read-only; it never changes anything):
                        failures, changes saved without their notifications
     worker             the notification worker's heartbeat is fresh
     backups            newest backup age, off-server copy, last drill
+    memory             available Linux host memory (optional)
     disk               free space where the database and backups live
 
 Messages contain counts, ages and setting names only: never passwords,
@@ -28,6 +29,7 @@ sent to an external monitoring service.
 
 import json
 import os
+from pathlib import Path
 import shutil
 import sqlite3
 import sys
@@ -324,6 +326,34 @@ def check_backups(app, now):
     return results
 
 
+def check_memory():
+    """Use Linux's estimate of available RAM, including reclaimable cache."""
+    enabled = os.environ.get("HELPDESK_CHECK_MEMORY", "0")
+    if enabled == "0":
+        return []
+    if enabled != "1":
+        return [Result("memory", CRITICAL, "HELPDESK_CHECK_MEMORY must be 0 or 1")]
+
+    try:
+        fields = {}
+        for line in Path("/proc/meminfo").read_text(encoding="ascii").splitlines():
+            key, _, value = line.partition(":")
+            if key in ("MemTotal", "MemAvailable"):
+                amount, unit = value.split()
+                if unit != "kB":
+                    raise ValueError
+                fields[key] = int(amount)
+        total, available = fields["MemTotal"], fields["MemAvailable"]
+        if total <= 0 or not 0 <= available <= total:
+            raise ValueError
+    except (OSError, KeyError, ValueError):
+        return [Result("memory", CRITICAL, "cannot determine available host memory")]
+
+    fraction = available / total
+    level = CRITICAL if fraction < 0.03 else WARNING if fraction < 0.10 else OK
+    return [Result("memory", level, f"{fraction:.1%} available")]
+
+
 def check_disk(app):
     results = []
     seen = set()
@@ -370,6 +400,7 @@ def run_all(app, now=None):
         lambda: check_worker(app, now),
         lambda: check_backups(app, now),
         lambda: check_disk(app),
+        check_memory,
     ):
         try:
             results.extend(check())
