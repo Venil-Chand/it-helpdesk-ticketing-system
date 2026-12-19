@@ -18,6 +18,7 @@ Description=IT Helpdesk web application (Gunicorn)
 Documentation=file:///opt/helpdesk/current/docs/PRODUCTION_OPERATIONS.md
 After=network.target redis-server.service
 Wants=redis-server.service
+OnFailure=helpdesk-alert@%n.service
 
 # Stop restarting after 5 failed starts in 5 minutes: a configuration
 # error must be fixed by a person, not retried forever

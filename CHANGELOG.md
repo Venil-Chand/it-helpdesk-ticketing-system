@@ -7,6 +7,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Route failures of the example Gunicorn web unit through the existing systemd alert template.
 - `docs/PROJECT_STRUCTURE.md`: how the repository is organised, where to make a change, and how to work on it in VS Code.
 - `docs/DEVELOPER_REFERENCE.md`: the README's technical sections (architecture, migrations, SLA definitions, security design, the tests in each file and the roadmap), moved unchanged. The README is now a short overview: what the helpdesk does, screenshots, roles, a quick local demonstration, where to read more and the project's status.
 - Shared VS Code workspace files in `.vscode/`: the interpreter, the Test Explorer, tasks for the set-up, start, test and syntax-check commands, and debug configurations. They hold no secrets and no machine-specific paths; any other file in `.vscode/` stays personal (`.gitignore`).

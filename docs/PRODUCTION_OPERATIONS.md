@@ -550,7 +550,7 @@ in the journal.
 
 ### Alerts
 
-`OnFailure=helpdesk-alert@%n.service` on the backup, drill, worker and
+`OnFailure=helpdesk-alert@%n.service` on the web, backup, drill, worker and
 ops-check units writes a `daemon.crit` journal entry and runs
 `/etc/helpdesk/alert-hook <unit>` if it exists. **Write that hook** for
 your alerting (it is site-specific); it must not print secrets.
