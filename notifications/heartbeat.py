@@ -78,7 +78,11 @@ def status_age_seconds(status, now=None):
         return None
 
     now = now or datetime.now(timezone.utc)
-    return max(0.0, (now - written).total_seconds())
+    if written.utcoffset() is None:
+        return None
+    age = (now - written).total_seconds()
+    # The worker may refresh after ops-check takes its time snapshot.
+    return max(0.0, age) if age >= -60 else None
 
 
 class Heartbeat:

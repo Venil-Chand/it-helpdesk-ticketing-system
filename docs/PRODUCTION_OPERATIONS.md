@@ -542,10 +542,10 @@ in the journal.
 | rate_limit_storage | | Redis not answering (sign-in is being refused) |
 | notification_backlog | oldest due ≥ 15 min | ≥ 60 min |
 | notification_claims / failures / queueing | interrupted deliveries; failures or queueing failures in 24 h | |
-| worker | paused (mail server down) | no heartbeat, stopped, or heartbeat > 20 min old |
+| worker | paused (mail server down) | missing, stopped, unknown state, invalid timestamp, > 60 s ahead or > 20 min old |
 | backups | | none, or newest > 26 h old (nightly job failing) |
 | backups_offsite | not configured, missing, or > 26 h old | |
-| restore_drill | none recorded, or last success > 8 days ago | last drill failed |
+| restore_drill | none recorded, or last success > 8 days ago | latest drill failed, is unreadable, has invalid evidence or is > 60 s ahead |
 | disk | < 10 % free | < 3 % free |
 | certificate (optional) | 14 days or less | 7 days or less, verification or connection failure |
 | memory (optional) | < 10 % available | < 3 % available or unreadable |

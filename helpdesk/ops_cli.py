@@ -245,7 +245,13 @@ def check_worker(app, now):
         return [Result("worker", CRITICAL if production else WARNING,
                        "the notification worker was stopped")]
 
-    if age is None or age > HEARTBEAT_MAX_AGE_SECONDS:
+    if status.get("state") not in (heartbeat.RUNNING, heartbeat.PAUSED):
+        return [Result("worker", CRITICAL, "unknown worker state")]
+
+    if age is None:
+        return [Result("worker", CRITICAL, "invalid heartbeat timestamp; check the clock")]
+
+    if age > HEARTBEAT_MAX_AGE_SECONDS:
         return [Result("worker", CRITICAL,
                        "heartbeat is stale"
                        + (f" ({int(age // 60)} min old)" if age else "")
@@ -302,7 +308,12 @@ def check_backups(app, now):
                               f"{OFFSITE_DIR_VARIABLE} is not set: backups "
                               "exist on this server only"))
 
-    drill = backups.latest_drill(directory)
+    try:
+        drill = backups.latest_drill(directory)
+    except (OSError, ValueError, RecursionError):
+        results.append(Result("restore_drill", CRITICAL,
+                              "latest restoration drill report is unreadable or invalid"))
+        return results
 
     if drill is None:
         results.append(Result("restore_drill", WARNING,
@@ -317,13 +328,16 @@ def check_backups(app, now):
         if not drill.get("passed"):
             results.append(Result("restore_drill", CRITICAL,
                                   "the last restoration drill FAILED"))
-        elif drill_age is None or drill_age > DRILL_MAX_AGE_DAYS * 86400:
+        elif drill_age is None or drill_age < -60:
+            results.append(Result("restore_drill", CRITICAL,
+                                  "invalid restoration drill timestamp; check the clock"))
+        elif drill_age > DRILL_MAX_AGE_DAYS * 86400:
             results.append(Result("restore_drill", WARNING,
                                   "the last successful drill is more than "
                                   f"{DRILL_MAX_AGE_DAYS} days old"))
         else:
             results.append(Result("restore_drill", OK,
-                                  f"last drill passed {_hours(drill_age)} "
+                                  f"last drill passed {_hours(max(0, drill_age))} "
                                   "ago"))
 
     return results
