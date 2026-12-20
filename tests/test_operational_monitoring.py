@@ -355,6 +355,23 @@ class TestOpsCheck(MonitoringTestCase):
         with patch.dict(os.environ, {"HELPDESK_BACKUP_OFFSITE_DIR": ""}):
             self.assert_level("backups_offsite", "WARNING", 1)
 
+    def test_unreadable_latest_drill_does_not_fall_back_to_prior_success(self):
+        later = datetime.now(timezone.utc) + timedelta(seconds=5)
+        report = backups.DrillReport("x.hdbk", "", later.isoformat(), True, 0.1, {}, [])
+        backups.record_drill(report, self.backup_dir)
+        folder = Path(self.backup_dir) / backups.DRILL_DIRECTORY
+        latest = max(folder.iterdir())
+        for content in ("{", "[]", '{"passed":"false"}', "null"):
+            with self.subTest(content=content):
+                latest.write_text(content, encoding="utf-8")
+                self.assert_level("restore_drill", "CRITICAL", 2)
+
+    def test_future_drill_is_not_a_current_success(self):
+        later = datetime.now(timezone.utc) + timedelta(days=3)
+        report = backups.DrillReport("x.hdbk", "", later.isoformat(), True, 0.1, {}, [])
+        backups.record_drill(report, self.backup_dir)
+        self.assert_level("restore_drill", "CRITICAL", 2)
+
     def test_failed_drill(self):
         later = datetime.now(timezone.utc) + timedelta(seconds=5)
         report = backups.DrillReport("x.hdbk", "", later.isoformat(), False,

@@ -941,7 +941,7 @@ def record_drill(report, backup_directory):
 
 
 def latest_drill(backup_directory):
-    """The most recent drill report as a dict, or None."""
+    """Return the newest drill or None if absent. Reject a damaged latest report."""
 
     directory = os.path.join(backup_directory, DRILL_DIRECTORY)
 
@@ -956,14 +956,20 @@ def latest_drill(backup_directory):
         if match:
             found.append((match.group(1), int(match.group(2) or 1), name))
 
-    for _, _, name in sorted(found, reverse=True):
-        try:
-            with open(os.path.join(directory, name), "rb") as handle:
-                return json.loads(handle.read(1024 * 1024))
-        except (OSError, ValueError):
-            continue
+    if not found:
+        return None
 
-    return None
+    # Falling back to an older success would hide a damaged latest report.
+    _, _, name = max(found)
+    limit = 1024 * 1024
+    with open(os.path.join(directory, name), "rb") as handle:
+        data = handle.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Oversized drill report")
+    report = json.loads(data)
+    if not isinstance(report, dict) or not isinstance(report.get("passed"), bool):
+        raise ValueError("Invalid drill report")
+    return report
 
 
 # ---------------------------------------------------
