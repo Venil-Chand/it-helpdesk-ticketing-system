@@ -383,6 +383,14 @@ class TestOpsCheck(MonitoringTestCase):
              "state": "running"})
         self.assert_level("worker", "CRITICAL", 2)
 
+    def test_invalid_heartbeat_cannot_report_running(self):
+        future = (now() + timedelta(hours=2)).isoformat()
+        for changes in ({"state": "unknown"}, {"time": future},
+                        {"time": "2026-12-20T00:00:00"}):
+            with self.subTest(changes=changes):
+                self.beat(**changes)
+                self.assert_level("worker", "CRITICAL", 2)
+
     def test_worker_stopped(self):
         self.beat(state="stopped")
         self.assert_level("worker", "CRITICAL", 2)

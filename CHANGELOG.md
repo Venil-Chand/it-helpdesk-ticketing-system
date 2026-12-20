@@ -21,6 +21,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gunicorn 26.2.0 → 27.0.1 (#18), with `requirements.lock` regenerated to match. Gunicorn 27 refuses a request whose `Transfer-Encoding` does not end with `chunked` (400); Caddy never sends one. The rest of the release fixes workers the helpdesk does not use (ASGI, gthread), and every setting in `deploy/gunicorn.conf.py` is unchanged.
 
 ### Fixed
+- Reject unknown worker states and invalid or implausibly future heartbeat timestamps in `ops-check`.
 - Wait for the new notification worker heartbeat before declaring a demo update ready.
 - Treat SLA timestamps containing an embedded NUL as Not Tracked on the dashboard, matching the ticket page.
 - Keep fractional SLA deadlines and first responses readable by saving them at millisecond precision.

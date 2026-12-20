@@ -245,7 +245,13 @@ def check_worker(app, now):
         return [Result("worker", CRITICAL if production else WARNING,
                        "the notification worker was stopped")]
 
-    if age is None or age > HEARTBEAT_MAX_AGE_SECONDS:
+    if status.get("state") not in (heartbeat.RUNNING, heartbeat.PAUSED):
+        return [Result("worker", CRITICAL, "unknown worker state")]
+
+    if age is None:
+        return [Result("worker", CRITICAL, "invalid heartbeat timestamp; check the clock")]
+
+    if age > HEARTBEAT_MAX_AGE_SECONDS:
         return [Result("worker", CRITICAL,
                        "heartbeat is stale"
                        + (f" ({int(age // 60)} min old)" if age else "")
