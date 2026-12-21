@@ -265,6 +265,21 @@ def check_worker(app, now):
     return [Result("worker", OK, f"running (heartbeat {int(age)} s ago)")]
 
 
+def _offsite_matches(directory, offsite):
+    """Check transfer metadata without decrypting or reading large archives."""
+    latest = backups.latest_backup(directory)
+    if latest is None:
+        return False
+    source = Path(latest[1])
+    copy = Path(offsite) / source.name
+    try:
+        return (source.is_file() and copy.is_file() and not source.samefile(copy)
+                and source.stat().st_size == copy.stat().st_size
+                and backups.read_manifest(str(source)) == backups.read_manifest(str(copy)))
+    except (OSError, backups.BackupError, RecursionError):
+        return False
+
+
 def check_backups(app, now):
     production = get_settings(app).is_production
     directory = os.environ.get(BACKUP_DIR_VARIABLE, "").strip()
@@ -280,13 +295,15 @@ def check_backups(app, now):
 
     if age is None:
         results.append(Result("backups", CRITICAL, "no backups exist"))
+    elif age < -60:
+        results.append(Result("backups", CRITICAL, "newest backup is in the future; check the clock"))
     elif age > BACKUP_MAX_AGE_HOURS * 3600:
         results.append(Result("backups", CRITICAL,
                               f"newest backup is {_hours(age)} old; the "
                               "nightly backup is failing or not running"))
     else:
         results.append(Result("backups", OK,
-                              f"newest backup {_hours(age)} old"))
+                              f"newest backup {_hours(max(age, 0))} old"))
 
     if offsite:
         offsite_age = (backups.backup_age(offsite, now)
@@ -295,14 +312,20 @@ def check_backups(app, now):
             results.append(Result("backups_offsite", WARNING,
                                   "no backups in the off-server location "
                                   "(not mounted?)"))
+        elif offsite_age < -60:
+            results.append(Result("backups_offsite", WARNING,
+                                  "newest off-server copy is in the future; check the clock"))
         elif offsite_age > BACKUP_MAX_AGE_HOURS * 3600:
             results.append(Result("backups_offsite", WARNING,
                                   f"newest off-server copy is "
                                   f"{_hours(offsite_age)} old"))
+        elif not _offsite_matches(directory, offsite):
+            results.append(Result("backups_offsite", WARNING,
+                                  "latest local archive or manifest lacks a matching off-server copy"))
         else:
             results.append(Result("backups_offsite", OK,
                                   f"newest off-server copy "
-                                  f"{_hours(offsite_age)} old"))
+                                  f"{_hours(max(offsite_age, 0))} old"))
     elif production:
         results.append(Result("backups_offsite", WARNING,
                               f"{OFFSITE_DIR_VARIABLE} is not set: backups "
