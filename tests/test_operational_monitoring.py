@@ -355,6 +355,23 @@ class TestOpsCheck(MonitoringTestCase):
         with patch.object(backups, "backup_age", side_effect=[0, -3600]):
             self.assert_level("backups_offsite", "WARNING", 1)
 
+    def test_recent_but_superseded_offsite_copy_warns(self):
+        backups.create_backup(self.db_path, self.backup_dir, self.key,
+                              now=now() + timedelta(seconds=2))
+        self.assert_level("backups_offsite", "WARNING", 1)
+
+    def test_offsite_copy_requires_a_separate_file_and_matching_manifest(self):
+        with patch.dict(os.environ, {"HELPDESK_BACKUP_OFFSITE_DIR": self.backup_dir}):
+            self.assert_level("backups_offsite", "WARNING", 1)
+        _, copy = backups.latest_backup(self.offsite_dir)
+        Path(backups.manifest_path_for(copy)).unlink()
+        self.assert_level("backups_offsite", "WARNING", 1)
+
+    def test_truncated_offsite_archive_warns(self):
+        _, copy = backups.latest_backup(self.offsite_dir)
+        Path(copy).write_bytes(b"short")
+        self.assert_level("backups_offsite", "WARNING", 1)
+
     def test_missing_offsite_copy(self):
         for name in os.listdir(self.offsite_dir):
             os.unlink(os.path.join(self.offsite_dir, name))

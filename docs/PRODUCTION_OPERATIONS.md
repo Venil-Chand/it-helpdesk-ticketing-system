@@ -544,7 +544,7 @@ in the journal.
 | notification_claims / failures / queueing | interrupted deliveries; failures or queueing failures in 24 h | |
 | worker | paused (mail server down) | missing, stopped, unknown state, invalid timestamp, > 60 s ahead or > 20 min old |
 | backups | | missing, > 26 h old or > 60 s ahead |
-| backups_offsite | not configured, missing, > 26 h old or > 60 s ahead | |
+| backups_offsite | not configured, missing, > 26 h old, > 60 s ahead or inconsistent with latest local backup | |
 | restore_drill | none recorded, or last success > 8 days ago | latest drill failed, is unreadable, has invalid evidence or is > 60 s ahead |
 | disk | < 10 % free | < 3 % free |
 | certificate (optional) | 14 days or less | 7 days or less, verification or connection failure |
@@ -562,6 +562,8 @@ the hostname via SNI and verifies the certificate against the system
 trust store. For internal CAs, ensure the issuer is trusted by the service.
 The check measures the leaf certificate's lifetime. It does not test public
 DNS, an external load balancer or HTTP responses.
+
+The offsite check looks for a separate file with the latest local archive name, size and matching manifest. It cannot detect equal-size content corruption or prove physical separation. Keep running verified transfers and restore drills.
 
 ### Alerts
 

@@ -265,6 +265,21 @@ def check_worker(app, now):
     return [Result("worker", OK, f"running (heartbeat {int(age)} s ago)")]
 
 
+def _offsite_matches(directory, offsite):
+    """Check transfer metadata without decrypting or reading large archives."""
+    latest = backups.latest_backup(directory)
+    if latest is None:
+        return False
+    source = Path(latest[1])
+    copy = Path(offsite) / source.name
+    try:
+        return (source.is_file() and copy.is_file() and not source.samefile(copy)
+                and source.stat().st_size == copy.stat().st_size
+                and backups.read_manifest(str(source)) == backups.read_manifest(str(copy)))
+    except (OSError, backups.BackupError, RecursionError):
+        return False
+
+
 def check_backups(app, now):
     production = get_settings(app).is_production
     directory = os.environ.get(BACKUP_DIR_VARIABLE, "").strip()
@@ -304,6 +319,9 @@ def check_backups(app, now):
             results.append(Result("backups_offsite", WARNING,
                                   f"newest off-server copy is "
                                   f"{_hours(offsite_age)} old"))
+        elif not _offsite_matches(directory, offsite):
+            results.append(Result("backups_offsite", WARNING,
+                                  "latest local archive or manifest lacks a matching off-server copy"))
         else:
             results.append(Result("backups_offsite", OK,
                                   f"newest off-server copy "
