@@ -280,13 +280,15 @@ def check_backups(app, now):
 
     if age is None:
         results.append(Result("backups", CRITICAL, "no backups exist"))
+    elif age < -60:
+        results.append(Result("backups", CRITICAL, "newest backup is in the future; check the clock"))
     elif age > BACKUP_MAX_AGE_HOURS * 3600:
         results.append(Result("backups", CRITICAL,
                               f"newest backup is {_hours(age)} old; the "
                               "nightly backup is failing or not running"))
     else:
         results.append(Result("backups", OK,
-                              f"newest backup {_hours(age)} old"))
+                              f"newest backup {_hours(max(age, 0))} old"))
 
     if offsite:
         offsite_age = (backups.backup_age(offsite, now)
@@ -295,6 +297,9 @@ def check_backups(app, now):
             results.append(Result("backups_offsite", WARNING,
                                   "no backups in the off-server location "
                                   "(not mounted?)"))
+        elif offsite_age < -60:
+            results.append(Result("backups_offsite", WARNING,
+                                  "newest off-server copy is in the future; check the clock"))
         elif offsite_age > BACKUP_MAX_AGE_HOURS * 3600:
             results.append(Result("backups_offsite", WARNING,
                                   f"newest off-server copy is "
@@ -302,7 +307,7 @@ def check_backups(app, now):
         else:
             results.append(Result("backups_offsite", OK,
                                   f"newest off-server copy "
-                                  f"{_hours(offsite_age)} old"))
+                                  f"{_hours(max(offsite_age, 0))} old"))
     elif production:
         results.append(Result("backups_offsite", WARNING,
                               f"{OFFSITE_DIR_VARIABLE} is not set: backups "

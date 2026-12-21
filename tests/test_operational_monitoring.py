@@ -346,6 +346,15 @@ class TestOpsCheck(MonitoringTestCase):
         with patch.dict(os.environ, {"HELPDESK_BACKUP_DIR": ""}):
             self.assert_level("backups", "CRITICAL", 2)
 
+    def test_future_backup_is_critical(self):
+        backups.create_backup(self.db_path, self.backup_dir, self.key,
+                              now=now() + timedelta(hours=1))
+        self.assert_level("backups", "CRITICAL", 2)
+
+    def test_future_offsite_copy_warns(self):
+        with patch.object(backups, "backup_age", side_effect=[0, -3600]):
+            self.assert_level("backups_offsite", "WARNING", 1)
+
     def test_missing_offsite_copy(self):
         for name in os.listdir(self.offsite_dir):
             os.unlink(os.path.join(self.offsite_dir, name))
