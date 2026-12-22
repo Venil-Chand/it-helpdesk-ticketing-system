@@ -367,6 +367,13 @@ class TestOpsCheck(MonitoringTestCase):
         Path(backups.manifest_path_for(copy)).unlink()
         self.assert_level("backups_offsite", "WARNING", 1)
 
+    def test_impossible_backup_dates_do_not_hide_valid_archives(self):
+        original = backups.latest_backup(self.backup_dir)
+        bad = Path(self.backup_dir) / "helpdesk-20260230T120000Z.hdbk"
+        bad.touch()
+        self.assertEqual(backups.latest_backup(self.backup_dir), original)
+        self.assertTrue(bad.exists())
+
     def test_truncated_offsite_archive_warns(self):
         _, copy = backups.latest_backup(self.offsite_dir)
         Path(copy).write_bytes(b"short")

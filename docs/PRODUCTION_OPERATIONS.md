@@ -563,6 +563,8 @@ trust store. For internal CAs, ensure the issuer is trusted by the service.
 The check measures the leaf certificate's lifetime. It does not test public
 DNS, an external load balancer or HTTP responses.
 
+Backup discovery and retention ignore filenames with impossible dates. These files are left untouched for manual review.
+
 The offsite check looks for a separate file with the latest local archive name, size and matching manifest. It cannot detect equal-size content corruption or prove physical separation. Keep running verified transfers and restore drills.
 
 ### Alerts
