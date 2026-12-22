@@ -565,7 +565,7 @@ DNS, an external load balancer or HTTP responses.
 
 Backup discovery and retention ignore filenames with impossible dates. These files are left untouched for manual review.
 
-The offsite check looks for a separate file with the latest local archive name, size and matching manifest. It cannot detect equal-size content corruption or prove physical separation. Keep running verified transfers and restore drills.
+The offsite check looks for a separate file with the latest local archive name, size and matching manifest. Each run reads the entire offsite archive to verify its SHA-256 against the local manifest. Allow for network traffic and the service timeout. This does not prove physical separation or authenticate the manifest. Keep running verified transfers and restore drills.
 
 ### Alerts
 

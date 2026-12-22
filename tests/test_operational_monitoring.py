@@ -374,6 +374,14 @@ class TestOpsCheck(MonitoringTestCase):
         self.assertEqual(backups.latest_backup(self.backup_dir), original)
         self.assertTrue(bad.exists())
 
+    def test_equal_size_damage_to_offsite_archive_warns(self):
+        _, copy = backups.latest_backup(self.offsite_dir)
+        with open(copy, "r+b") as stream:
+            first = stream.read(1)
+            stream.seek(0)
+            stream.write(bytes([first[0] ^ 1]))
+        self.assert_level("backups_offsite", "WARNING", 1)
+
     def test_truncated_offsite_archive_warns(self):
         _, copy = backups.latest_backup(self.offsite_dir)
         Path(copy).write_bytes(b"short")

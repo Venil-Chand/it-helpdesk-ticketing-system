@@ -21,6 +21,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Gunicorn 26.2.0 → 27.0.1 (#18), with `requirements.lock` regenerated to match. Gunicorn 27 refuses a request whose `Transfer-Encoding` does not end with `chunked` (400); Caddy never sends one. The rest of the release fixes workers the helpdesk does not use (ASGI, gthread), and every setting in `deploy/gunicorn.conf.py` is unchanged.
 
 ### Fixed
+- Check the offsite archive checksum even when its size matches.
 - Ignore impossible backup dates during discovery and retention without deleting the affected files.
 - Warn if the newest local backup lacks a separate matching offsite archive and manifest.
 - Flag future-dated local and off-server backups in `ops-check`.
