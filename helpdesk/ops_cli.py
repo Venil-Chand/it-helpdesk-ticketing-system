@@ -28,6 +28,7 @@ keys, email addresses, ticket text or file paths, so the output can be
 sent to an external monitoring service.
 """
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -266,16 +267,22 @@ def check_worker(app, now):
 
 
 def _offsite_matches(directory, offsite):
-    """Check transfer metadata without decrypting or reading large archives."""
+    """Verify the copied ciphertext without loading a backup key."""
     latest = backups.latest_backup(directory)
     if latest is None:
         return False
     source = Path(latest[1])
     copy = Path(offsite) / source.name
     try:
-        return (source.is_file() and copy.is_file() and not source.samefile(copy)
-                and source.stat().st_size == copy.stat().st_size
-                and backups.read_manifest(str(source)) == backups.read_manifest(str(copy)))
+        if (not source.is_file() or not copy.is_file() or source.samefile(copy)
+                or source.stat().st_size != copy.stat().st_size):
+            return False
+        manifest = backups.read_manifest(str(source))
+        if manifest != backups.read_manifest(str(copy)):
+            return False
+        with copy.open("rb") as stream:
+            digest = hashlib.file_digest(stream, "sha256")
+        return digest.hexdigest() == manifest.get("sha256")
     except (OSError, backups.BackupError, RecursionError):
         return False
 

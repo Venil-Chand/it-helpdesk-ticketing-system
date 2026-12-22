@@ -607,14 +607,19 @@ def list_backups(directory):
     found = []
 
     for name in os.listdir(directory):
-        match = NAME_PATTERN.match(name)
+        match = NAME_PATTERN.fullmatch(name)
         if not match:
             continue
 
-        created = datetime.strptime(match.group(1), TIME_FORMAT).replace(
-            tzinfo=timezone.utc
-        )
-        found.append((created, int(match.group(2) or 1),
+        try:
+            created = datetime.strptime(match.group(1), TIME_FORMAT).replace(
+                tzinfo=timezone.utc
+            )
+            sequence = int(match.group(2) or 1)
+        except ValueError:
+            # Unrecognised files must never enter the retention plan.
+            continue
+        found.append((created, sequence,
                       os.path.join(directory, name)))
 
     found.sort()
