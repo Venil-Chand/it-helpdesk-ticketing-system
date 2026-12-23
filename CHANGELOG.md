@@ -7,6 +7,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Use double quotes to match literal percent and underscore characters in ticket searches.
 - Check the verified certificate served by local Caddy when `HELPDESK_TLS_HOST` is set.
 - Add optional Linux host memory monitoring to `ops-check`.
 - Route failures of the example Gunicorn web unit through the existing systemd alert template.

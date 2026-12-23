@@ -339,6 +339,18 @@ class TestTicketPagination(unittest.TestCase):
         # The table survived every attempt
         self.assertEqual(db.count_tickets(), 30)
 
+    def test_quoted_search_matches_literal_wildcards_and_respects_owner(self):
+        self.add_ticket("Usage 95%")
+        self.add_ticket("Usage 950")
+        self.add_ticket("Other", description="file_1!")
+        self.add_ticket("fileA1!")
+        self.add_ticket("Usage 95%", created_by="bob")
+        for query, title in [('"95%"', "Usage 95%"), ('"file_1!"', "Other")]:
+            filters = dict(search_text=query, username="alice")
+            self.assertEqual(db.count_tickets(**filters), 1)
+            page = db.get_tickets_page(page=1, per_page=10, **filters)
+            self.assertEqual(self.titles(page), [title])
+
     def test_like_wildcards_cannot_widen_ownership(self):
         # % and _ are LIKE wildcards. They can match more text, but
         # the ownership condition is a separate part of the WHERE

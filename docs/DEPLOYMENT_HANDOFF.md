@@ -78,7 +78,7 @@ From [PRODUCTION_OPERATIONS.md §2 and §14](PRODUCTION_OPERATIONS.md#14-remaini
 | R2 | A notification worker killed outright is reported by `ops-check` only after its heartbeat is 20 minutes old | Acceptable with systemd's `Restart=on-failure`; keep the alert hook connected |
 | R3 | No per-account lockout; limits are per client address | Acceptable for an internal pilot behind the firewall; revisit with MFA |
 | R4 | No MFA | Required before any internet-facing production use, and a precondition for an 8-character minimum to meet NIST |
-| R5 | Search treats `%` and `_` as wildcards | Harmless (parameterised, ownership enforced); fix only if users find it confusing |
+| R5 | Search treats `%` and `_` as wildcards | Wrap a search in double quotes for literal matching. Unquoted searches retain wildcard behaviour. |
 | R6 | No independent security review | Commission one before production |
 
 ## 6. Rollback and recovery

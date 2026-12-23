@@ -183,9 +183,11 @@ def _ticket_filters(
 
     # Search in both title and description
     if search_text:
-        conditions.append("(title LIKE ? OR description LIKE ?)")
-
-        # % matches any number of characters
+        if len(search_text) > 2 and search_text.startswith('"') and search_text.endswith('"'):
+            search_text = search_text[1:-1].replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            conditions.append("(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')")
+        else:
+            conditions.append("(title LIKE ? OR description LIKE ?)")
         search_pattern = f"%{search_text}%"
         params.extend([search_pattern, search_pattern])
 
