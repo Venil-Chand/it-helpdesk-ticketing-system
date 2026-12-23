@@ -1080,26 +1080,22 @@ def get_ticket_history(ticket_id):
 # DASHBOARD STATISTICS
 # ---------------------------------------------------
 
-def get_resolution_stats(username=None):
+def _resolution_stats(conn, username):
     """Average minutes to the first recorded resolution per visible ticket."""
-    conn = get_db()
-    try:
-        row = conn.execute("""
-            WITH first_resolution AS (
-                SELECT t.id, MIN(julianday(h.created_at) - julianday(t.created_at)) AS days
-                FROM tickets t JOIN ticket_history h ON h.ticket_id = t.id
-                WHERE h.action = 'status_changed' AND h.field_name = 'status'
-                  AND h.new_value = 'Resolved'
-                  AND julianday(h.created_at) >= julianday(t.created_at)
-                  AND (? IS NULL OR t.created_by = ?)
-                GROUP BY t.id
-            )
-            SELECT COUNT(*) AS tickets, ROUND(AVG(days) * 1440, 1) AS minutes
-            FROM first_resolution
-        """, (username, username)).fetchone()
-        return dict(row)
-    finally:
-        conn.close()
+    row = conn.execute("""
+        WITH first_resolution AS (
+            SELECT t.id, MIN(julianday(h.created_at) - julianday(t.created_at)) AS days
+            FROM tickets t JOIN ticket_history h ON h.ticket_id = t.id
+            WHERE h.action = 'status_changed' AND h.field_name = 'status'
+              AND h.new_value = 'Resolved'
+              AND julianday(h.created_at) >= julianday(t.created_at)
+              AND (? IS NULL OR t.created_by = ?)
+            GROUP BY t.id
+        )
+        SELECT COUNT(*) AS tickets, ROUND(AVG(days) * 1440, 1) AS minutes
+        FROM first_resolution
+    """, (username, username)).fetchone()
+    return dict(row)
 
 
 def get_stats(username=None):
@@ -1164,7 +1160,8 @@ def get_stats(username=None):
             "total": row["total"],
             "open": row["open"],
             "in_progress": row["in_progress"],
-            "critical": row["critical"]
+            "critical": row["critical"],
+            "resolution": _resolution_stats(conn, username),
         }
 
         return stats

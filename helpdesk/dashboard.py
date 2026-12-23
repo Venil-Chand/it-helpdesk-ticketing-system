@@ -185,7 +185,6 @@ def index():
     return render_template(
         "index.html",
         tickets=tickets,
-        resolution=db.get_resolution_stats(username=owner),
         stats=stats,
         sla_stats=sla_stats,
         status_filter=status_filter,

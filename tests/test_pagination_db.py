@@ -69,7 +69,7 @@ class TestTicketPagination(unittest.TestCase):
         alice = self.add_ticket("Reopened")
         bob = self.add_ticket("Other owner", created_by="bob")
         self.add_ticket("No history")
-        self.assertEqual(db.get_resolution_stats(), {"tickets": 0, "minutes": None})
+        self.assertEqual(db.get_stats()["resolution"], {"tickets": 0, "minutes": None})
         conn = db.get_db()
         try:
             conn.executemany("""
@@ -85,8 +85,8 @@ class TestTicketPagination(unittest.TestCase):
             conn.commit()
         finally:
             conn.close()
-        self.assertEqual(db.get_resolution_stats("alice"), {"tickets": 1, "minutes": 30})
-        self.assertEqual(db.get_resolution_stats(), {"tickets": 2, "minutes": 45})
+        self.assertEqual(db.get_stats("alice")["resolution"], {"tickets": 1, "minutes": 30})
+        self.assertEqual(db.get_stats()["resolution"], {"tickets": 2, "minutes": 45})
 
     def add_numbered_tickets(self, count, created_by="alice"):
         """Add tickets one minute apart. Higher numbers are newer."""

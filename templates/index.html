@@ -107,6 +107,7 @@
 
 {% set active_sla = sla_filter|default('All') %}
 
+{% set resolution = stats.resolution %}
 {% if resolution is defined and resolution.tickets %}
     <p class="small text-muted">
         Average time to first resolution across all visible tickets with recorded resolutions
