@@ -65,6 +65,29 @@ class TestTicketPagination(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_first_resolution_uses_one_valid_event_per_visible_ticket(self):
+        alice = self.add_ticket("Reopened")
+        bob = self.add_ticket("Other owner", created_by="bob")
+        self.add_ticket("No history")
+        self.assertEqual(db.get_stats()["resolution"], {"tickets": 0, "minutes": None})
+        conn = db.get_db()
+        try:
+            conn.executemany("""
+                INSERT INTO ticket_history
+                (ticket_id, actor, action, field_name, old_value, new_value, created_at)
+                VALUES (?, 'admin', 'status_changed', 'status', 'Open', 'Resolved', ?)
+            """, [
+                (alice, "2026-01-01 12:00:00"),
+                (alice, "2026-01-01 09:30:00"),
+                (alice, "2026-01-01 08:00:00"),
+                (bob, "2026-01-01 10:00:00"),
+            ])
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(db.get_stats("alice")["resolution"], {"tickets": 1, "minutes": 30})
+        self.assertEqual(db.get_stats()["resolution"], {"tickets": 2, "minutes": 45})
+
     def add_numbered_tickets(self, count, created_by="alice"):
         """Add tickets one minute apart. Higher numbers are newer."""
         for n in range(1, count + 1):
@@ -338,6 +361,18 @@ class TestTicketPagination(unittest.TestCase):
 
         # The table survived every attempt
         self.assertEqual(db.count_tickets(), 30)
+
+    def test_quoted_search_matches_literal_wildcards_and_respects_owner(self):
+        self.add_ticket("Usage 95%")
+        self.add_ticket("Usage 950")
+        self.add_ticket("Other", description="file_1!")
+        self.add_ticket("fileA1!")
+        self.add_ticket("Usage 95%", created_by="bob")
+        for query, title in [('"95%"', "Usage 95%"), ('"file_1!"', "Other")]:
+            filters = dict(search_text=query, username="alice")
+            self.assertEqual(db.count_tickets(**filters), 1)
+            page = db.get_tickets_page(page=1, per_page=10, **filters)
+            self.assertEqual(self.titles(page), [title])
 
     def test_like_wildcards_cannot_widen_ownership(self):
         # % and _ are LIKE wildcards. They can match more text, but

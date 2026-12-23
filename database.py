@@ -183,9 +183,11 @@ def _ticket_filters(
 
     # Search in both title and description
     if search_text:
-        conditions.append("(title LIKE ? OR description LIKE ?)")
-
-        # % matches any number of characters
+        if len(search_text) > 2 and search_text.startswith('"') and search_text.endswith('"'):
+            search_text = search_text[1:-1].replace("!", "!!").replace("%", "!%").replace("_", "!_")
+            conditions.append("(title LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')")
+        else:
+            conditions.append("(title LIKE ? OR description LIKE ?)")
         search_pattern = f"%{search_text}%"
         params.extend([search_pattern, search_pattern])
 
@@ -1078,6 +1080,24 @@ def get_ticket_history(ticket_id):
 # DASHBOARD STATISTICS
 # ---------------------------------------------------
 
+def _resolution_stats(conn, username):
+    """Average minutes to the first recorded resolution per visible ticket."""
+    row = conn.execute("""
+        WITH first_resolution AS (
+            SELECT t.id, MIN(julianday(h.created_at) - julianday(t.created_at)) AS days
+            FROM tickets t JOIN ticket_history h ON h.ticket_id = t.id
+            WHERE h.action = 'status_changed' AND h.field_name = 'status'
+              AND h.new_value = 'Resolved'
+              AND julianday(h.created_at) >= julianday(t.created_at)
+              AND (? IS NULL OR t.created_by = ?)
+            GROUP BY t.id
+        )
+        SELECT COUNT(*) AS tickets, ROUND(AVG(days) * 1440, 1) AS minutes
+        FROM first_resolution
+    """, (username, username)).fetchone()
+    return dict(row)
+
+
 def get_stats(username=None):
     """
     Calculate dashboard statistics.
@@ -1140,7 +1160,8 @@ def get_stats(username=None):
             "total": row["total"],
             "open": row["open"],
             "in_progress": row["in_progress"],
-            "critical": row["critical"]
+            "critical": row["critical"],
+            "resolution": _resolution_stats(conn, username),
         }
 
         return stats
