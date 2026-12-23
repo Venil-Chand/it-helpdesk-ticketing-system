@@ -1188,3 +1188,10 @@ Coverage is still not exhaustive. Concurrent migration attempts are tested, but 
 - [ ] Perform security review
 - [ ] Deploy to a suitable Linux hosting environment
 
+
+## First resolution time
+
+The dashboard averages elapsed minutes from creation to the earliest recorded
+Resolved status change per ticket. It excludes missing or pre-creation events.
+Reopening a ticket preserves its original measurement. Dashboard ownership
+limits apply before averaging, independently of list filters and response SLA.
