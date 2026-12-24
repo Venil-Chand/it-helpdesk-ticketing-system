@@ -39,6 +39,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Reconnect to the mail server after a `421` reply; before, the next message failed too and had to wait for a retry.
 - Verify audit archives whose values contain a Unicode line separator such as U+2028, instead of calling them invalid.
 - The demo sweep also deletes the journal of a demo copy whose creation was interrupted.
+- `update-demo-server.sh` also rolls back when the database cannot be migrated (before, the script ended with the site stopped), and puts the database back when the new release had migrated it (before, the previous release refused it).
 - Website: after an update, a returning visitor could get the new page with the old cached stylesheet, and the footer collapsed into a one-letter column until the cache expired. Stylesheet and script links now carry a version from the file's contents (`?v=`), written by `website/tools/stamp_assets.py` and enforced by `check_site.py`.
 
 ## [1.0.1] - 2026-12-01

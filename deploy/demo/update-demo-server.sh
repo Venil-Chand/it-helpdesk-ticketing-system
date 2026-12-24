@@ -15,7 +15,8 @@
 # release is prepared next to the running one (the runbook's "release" step
 # without its switch-over), then the service is stopped, migrated if needed,
 # switched and started. If https://<host>/readyz is not ready within 60
-# seconds, the previous release is switched back and restarted.
+# seconds, the previous release is switched back and restarted, with the
+# database as it was before the update.
 #
 # The demo's shared database holds no visitor data, so a schema change never
 # loses anything that matters; a real installation must follow the runbook.
@@ -90,12 +91,13 @@ rm -f /root/helpdesk-release-step.sh
 # 2. A verified backup, 3. stop, migrate if needed, switch, start
 systemctl start helpdesk-backup
 systemctl stop helpdesk-web helpdesk-notifications
+# A database that cannot be migrated, or a release that cannot start, must
+# lead to the health check and the rollback below, not end the script here
+PRE_UPGRADE=/var/backups/helpdesk/pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ).db
 helpdesk-admin --release "$REL" flask --app app db-status \
-    || helpdesk-admin --release "$REL" flask --app app init-db \
-        --backup-to "/var/backups/helpdesk/pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ).db"
+    || helpdesk-admin --release "$REL" flask --app app init-db --backup-to "$PRE_UPGRADE" \
+    || echo "=== the database could not be migrated for $RELEASE_TAG" >&2
 switch_to "$REL"
-# A release that cannot start makes "systemctl start" fail; that must lead
-# to the health check and the rollback below, not end the script here
 systemctl start helpdesk-web helpdesk-notifications \
     || echo "=== $RELEASE_TAG did not start cleanly" >&2
 
@@ -109,7 +111,13 @@ else
     systemctl stop helpdesk-web helpdesk-notifications || true
     systemctl reset-failed helpdesk-web helpdesk-notifications 2>/dev/null || true
     switch_to "$PREVIOUS"
-    systemctl start helpdesk-web helpdesk-notifications
+    # The previous release refuses a migrated database: put the copy back
+    if [[ -f $PRE_UPGRADE ]]; then
+        helpdesk-admin python -c 'import sqlite3, sys
+sqlite3.connect(sys.argv[1]).backup(sqlite3.connect(sys.argv[2]))' \
+            "$PRE_UPGRADE" /var/lib/helpdesk/helpdesk.db || true
+    fi
+    systemctl start helpdesk-web helpdesk-notifications || true
     if healthy; then
         echo "rolled back; the previous release is serving again" >&2
     else
