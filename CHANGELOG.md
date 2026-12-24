@@ -36,6 +36,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Keep fractional SLA deadlines and first responses readable by saving them at millisecond precision.
 - Delete a backup whose manifest cannot be written, and an off-server copy that fails, instead of leaving half of it behind.
 - Write backups to disks without hard links, such as FAT and exFAT.
+- Reconnect to the mail server after a `421` reply; before, the next message failed too and had to wait for a retry.
 - Website: after an update, a returning visitor could get the new page with the old cached stylesheet, and the footer collapsed into a one-letter column until the cache expired. Stylesheet and script links now carry a version from the file's contents (`?v=`), written by `website/tools/stamp_assets.py` and enforced by `check_site.py`.
 
 ## [1.0.1] - 2026-12-01
