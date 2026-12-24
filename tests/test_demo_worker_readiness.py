@@ -75,3 +75,20 @@ helpdesk-admin() {
                 self.assertEqual(result.returncode, 1)
 
 
+class DemoInstallTests(unittest.TestCase):
+    def test_a_hostname_that_does_not_resolve_is_explained(self):
+        source = (Path(__file__).resolve().parents[1]
+                  / "deploy/demo/install-demo-server.sh").read_text(encoding="utf-8")
+        script = """
+set -euo pipefail
+CI_MODE=0 STAGING_HOST=demo.example.org
+die() { echo "$*" >&2; exit 1; }
+getent() { return 2; }
+ip() { echo "2: eth0 inet 203.0.113.5/24"; }
+""" + source[source.index("if [[ $CI_MODE -eq 0 ]]; then\n    resolved="):
+             source.index("# --- phase 1: base system")]
+
+        result = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+
+        self.assertIn("demo.example.org resolves to 'nothing'", result.stderr)
+        self.assertEqual(result.returncode, 1)
