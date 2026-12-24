@@ -392,7 +392,8 @@ def sweep(settings, now):
             if sandbox is not None and sandbox.is_expired(settings, now):
                 removed += remove_sandbox(sandbox)
 
-        elif name.endswith(CREATING_SUFFIX) or name.endswith(JOURNAL_SUFFIX):
+        elif name.endswith((CREATING_SUFFIX, CREATING_SUFFIX + "-journal",
+                            JOURNAL_SUFFIX)):
             stem = name.split(".", 1)[0]
             match = _SANDBOX_NAME.fullmatch(stem)
             copy = settings.directory / (stem + SANDBOX_SUFFIX)
@@ -400,7 +401,7 @@ def sweep(settings, now):
             if (
                 match is not None
                 and now - int(match.group(1)) > STALE_CREATING_SECONDS
-                and (name.endswith(CREATING_SUFFIX) or not copy.exists())
+                and not (name.endswith(JOURNAL_SUFFIX) and copy.exists())
             ):
                 _remove(entry.path)
 

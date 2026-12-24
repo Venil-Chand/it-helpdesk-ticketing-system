@@ -611,6 +611,8 @@ class DemoLifetimeTests(DemoTestCase):
         old, _ = demo.create_sandbox(settings, now - 31 * 60)
         stale = self.demo_dir / f"{now - 3600:010d}-{'a' * 32}.creating"
         stale.write_text("")
+        stale_journal = self.demo_dir / f"{stale.name}-journal"
+        stale_journal.write_text("")
         busy = self.demo_dir / f"{now:010d}-{'b' * 32}.creating"
         busy.write_text("")
         unrelated = self.demo_dir / "keep-me.sqlite3"
@@ -621,6 +623,7 @@ class DemoLifetimeTests(DemoTestCase):
         self.assertTrue(fresh.path.exists())
         self.assertFalse(old.path.exists())
         self.assertFalse(stale.exists())
+        self.assertFalse(stale_journal.exists())
         self.assertTrue(busy.exists())
         self.assertTrue(unrelated.exists())
 
