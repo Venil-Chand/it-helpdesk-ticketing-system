@@ -65,9 +65,27 @@ class TestTicketPagination(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_reopened_tickets_are_distinct_and_owner_scoped(self):
+        a = self.add_ticket("A")
+        b = self.add_ticket("B", created_by="bob")
+        c = self.add_ticket("C")
+        conn = db.get_db()
+        try:
+            conn.executemany("""
+                INSERT INTO ticket_history
+                (ticket_id, actor, action, field_name, old_value, new_value)
+                VALUES (?, 'tech', 'status_changed', 'status', ?, ?)
+            """, [(a, "Closed", "Open"), (a, "Resolved", "In Progress"),
+                  (b, "Resolved", "Open"), (c, "Resolved", "Closed")])
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(db.get_stats("alice")["reopened"], 1)
+        self.assertEqual(db.get_stats()["reopened"], 2)
+
     def test_first_resolution_uses_one_valid_event_per_visible_ticket(self):
         alice = self.add_ticket("Reopened")
-        bob = self.add_ticket("Other owner", created_by="bob")
+        bob = self.add_ticket("Other owner", created_by="bob", priority="High")
         self.add_ticket("No history")
         self.assertEqual(db.get_stats()["resolution"], {"tickets": 0, "minutes": None})
         conn = db.get_db()
@@ -87,6 +105,13 @@ class TestTicketPagination(unittest.TestCase):
             conn.close()
         self.assertEqual(db.get_stats("alice")["resolution"], {"tickets": 1, "minutes": 30})
         self.assertEqual(db.get_stats()["resolution"], {"tickets": 2, "minutes": 45})
+
+        self.assertEqual(db.get_stats("alice")["resolution_by_priority"],
+                         [{"priority": "Medium", "tickets": 1, "minutes": 30}])
+        self.assertEqual(db.get_stats()["resolution_by_priority"], [
+            {"priority": "High", "tickets": 1, "minutes": 60},
+            {"priority": "Medium", "tickets": 1, "minutes": 30},
+        ])
 
     def add_numbered_tickets(self, count, created_by="alice"):
         """Add tickets one minute apart. Higher numbers are newer."""

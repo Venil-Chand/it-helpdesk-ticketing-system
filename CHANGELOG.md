@@ -7,6 +7,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Break down time to first resolution by current ticket priority, using the same visibility rules as the overall average.
+- Count visible tickets that moved from Resolved or Closed to Open or In Progress at least once.
 - Show average time to first recorded resolution for tickets visible to the dashboard user.
 - Use double quotes to match literal percent and underscore characters in ticket searches.
 - Check the verified certificate served by local Caddy when `HELPDESK_TLS_HOST` is set.
