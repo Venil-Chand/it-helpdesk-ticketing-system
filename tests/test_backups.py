@@ -471,6 +471,22 @@ class TestTransfer(BackupTestCase):
 
         backups.transfer(result.path, self.offsite_dir, self.key)
 
+    def test_destination_without_hard_links(self):
+        # What Linux answers on a FAT or exFAT disk
+        no_links = PermissionError(errno.EPERM, "Operation not permitted")
+        result = self.make_backup()
+
+        with patch.object(os, "link", side_effect=no_links):
+            backups.transfer(result.path, self.offsite_dir, self.key)
+
+            with self.assertRaisesRegex(backups.BackupError,
+                                        "already exists"):
+                backups.transfer(result.path, self.offsite_dir, self.key)
+
+        # The backup and its manifest, and no temporary file
+        self.assertEqual(sorted(os.listdir(self.offsite_dir)),
+                         sorted(os.listdir(self.backup_dir)))
+
     def test_destination_must_exist_and_differ(self):
         result = self.make_backup()
 
