@@ -85,7 +85,7 @@ class TestTicketPagination(unittest.TestCase):
 
     def test_first_resolution_uses_one_valid_event_per_visible_ticket(self):
         alice = self.add_ticket("Reopened")
-        bob = self.add_ticket("Other owner", created_by="bob")
+        bob = self.add_ticket("Other owner", created_by="bob", priority="High")
         self.add_ticket("No history")
         self.assertEqual(db.get_stats()["resolution"], {"tickets": 0, "minutes": None})
         conn = db.get_db()
@@ -105,6 +105,13 @@ class TestTicketPagination(unittest.TestCase):
             conn.close()
         self.assertEqual(db.get_stats("alice")["resolution"], {"tickets": 1, "minutes": 30})
         self.assertEqual(db.get_stats()["resolution"], {"tickets": 2, "minutes": 45})
+
+        self.assertEqual(db.get_stats("alice")["resolution_by_priority"],
+                         [{"priority": "Medium", "tickets": 1, "minutes": 30}])
+        self.assertEqual(db.get_stats()["resolution_by_priority"], [
+            {"priority": "High", "tickets": 1, "minutes": 60},
+            {"priority": "Medium", "tickets": 1, "minutes": 30},
+        ])
 
     def add_numbered_tickets(self, count, created_by="alice"):
         """Add tickets one minute apart. Higher numbers are newer."""

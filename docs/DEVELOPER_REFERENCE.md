@@ -1197,3 +1197,5 @@ Reopening a ticket preserves its original measurement. Dashboard ownership
 limits apply before averaging, independently of list filters and response SLA.
 
 Count visible tickets that moved from Resolved or Closed to Open or In Progress at least once.
+
+Break down time to first resolution by current ticket priority, using the same visibility rules as the overall average.

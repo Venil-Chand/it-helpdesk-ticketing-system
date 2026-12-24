@@ -1094,9 +1094,9 @@ def _reopened_count(conn, username):
 
 def _resolution_stats(conn, username):
     """Average minutes to the first recorded resolution per visible ticket."""
-    row = conn.execute("""
+    rows = conn.execute("""
         WITH first_resolution AS (
-            SELECT t.id, MIN(julianday(h.created_at) - julianday(t.created_at)) AS days
+            SELECT t.id, t.priority, MIN(julianday(h.created_at) - julianday(t.created_at)) AS days
             FROM tickets t JOIN ticket_history h ON h.ticket_id = t.id
             WHERE h.action = 'status_changed' AND h.field_name = 'status'
               AND h.new_value = 'Resolved'
@@ -1104,10 +1104,15 @@ def _resolution_stats(conn, username):
               AND (? IS NULL OR t.created_by = ?)
             GROUP BY t.id
         )
-        SELECT COUNT(*) AS tickets, ROUND(AVG(days) * 1440, 1) AS minutes
+        SELECT NULL AS priority, COUNT(*) AS tickets, ROUND(AVG(days) * 1440, 1) AS minutes
         FROM first_resolution
-    """, (username, username)).fetchone()
-    return dict(row)
+        UNION ALL
+        SELECT priority, COUNT(*), ROUND(AVG(days) * 1440, 1)
+        FROM first_resolution GROUP BY priority
+    """, (username, username)).fetchall()
+    overall = next(row for row in rows if row["priority"] is None)
+    breakdown = [dict(row) for row in rows if row["priority"] is not None]
+    return {"tickets": overall["tickets"], "minutes": overall["minutes"]}, breakdown
 
 
 def get_stats(username=None):
@@ -1168,13 +1173,15 @@ def get_stats(username=None):
             params
         ).fetchone()
 
+        resolution, by_priority = _resolution_stats(conn, username)
         stats = {
             "total": row["total"],
             "open": row["open"],
             "in_progress": row["in_progress"],
             "critical": row["critical"],
             "reopened": _reopened_count(conn, username),
-            "resolution": _resolution_stats(conn, username),
+            "resolution": resolution,
+            "resolution_by_priority": by_priority,
         }
 
         return stats

@@ -116,6 +116,17 @@
         Average time to first resolution across all visible tickets with recorded resolutions
         ({{ resolution.tickets }})<strong> {{ resolution.minutes }} min</strong>
     </p>
+    <details class="small mb-3">
+        <summary>First resolution by current priority</summary>
+        <table class="table table-sm">
+            <thead><tr><th>Priority</th><th>Tickets</th><th>Average minutes</th></tr></thead>
+            <tbody>
+            {% for group in stats.resolution_by_priority %}
+                <tr><th scope="row">{{ group.priority }}</th><td>{{ group.tickets }}</td><td>{{ group.minutes }}</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </details>
 {% endif %}
 
 <section class="mb-4" aria-labelledby="sla-summary-heading" data-testid="sla-summary">
