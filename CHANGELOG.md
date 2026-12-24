@@ -34,6 +34,14 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Wait for the new notification worker heartbeat before declaring a demo update ready.
 - Treat SLA timestamps containing an embedded NUL as Not Tracked on the dashboard, matching the ticket page.
 - Keep fractional SLA deadlines and first responses readable by saving them at millisecond precision.
+- Delete a backup whose manifest cannot be written, and an off-server copy that fails, instead of leaving half of it behind.
+- Write backups to disks without hard links, such as FAT and exFAT.
+- Reconnect to the mail server after a `421` reply; before, the next message failed too and had to wait for a retry.
+- Verify audit archives whose values contain a Unicode line separator such as U+2028, instead of calling them invalid.
+- The demo sweep also deletes the journal of a demo copy whose creation was interrupted.
+- `update-demo-server.sh` also rolls back when the database cannot be migrated (before, the script ended with the site stopped), and puts the database back when the new release had migrated it (before, the previous release refused it).
+- `install-demo-server.sh` explains that the hostname does not resolve instead of stopping without a message.
+- Website: in the simulation, a ticket keeps its assignee when their role changes to user; before, saving a status change silently unassigned it.
 - Website: after an update, a returning visitor could get the new page with the old cached stylesheet, and the footer collapsed into a one-letter column until the cache expired. Stylesheet and script links now carry a version from the file's contents (`?v=`), written by `website/tools/stamp_assets.py` and enforced by `check_site.py`.
 
 ## [1.0.1] - 2026-12-01

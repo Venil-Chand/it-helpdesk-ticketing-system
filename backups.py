@@ -52,6 +52,7 @@ Restoring:
 """
 
 import base64
+import errno
 import hashlib
 import json
 import os
@@ -98,6 +99,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 _HEADER_WRITE_VERSION = 18
 _HEADER_READ_VERSION = 19
 _ROLLBACK_JOURNAL = 1
+
+# What link() reports on disks without hard links: FAT, exFAT and some
+# network shares
+_NO_HARD_LINKS = (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS)
 
 
 class BackupError(Exception):
@@ -164,7 +169,8 @@ def _write_new_file(path, data):
 
     Data goes to a temporary file in the same directory, is flushed to
     disk, and is then linked into place, so the name either does not
-    exist or holds the complete content.
+    exist or holds the complete content. On a disk without hard links
+    (FAT, exFAT) the name can be empty for a moment.
     """
 
     directory = os.path.dirname(os.path.abspath(path))
@@ -180,13 +186,22 @@ def _write_new_file(path, data):
 
         os.chmod(temporary, 0o600)
 
-        # link() fails if the name exists, unlike rename()
-        os.link(temporary, path)
+        try:
+            # link() fails if the name exists, unlike rename()
+            os.link(temporary, path)
+        except OSError as error:
+            if error.errno not in _NO_HARD_LINKS:
+                raise
+            # Reserving the name also fails if it exists
+            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+                             0o600))
+            os.replace(temporary, path)
     except FileExistsError:
         raise BackupError(f"{os.path.basename(path)} already exists") \
             from None
     finally:
-        os.unlink(temporary)
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
     _fsync_directory(directory)
 
@@ -512,14 +527,14 @@ def create_backup(db_path, directory, backup_key, *, now=None):
 
     manifest_path = manifest_path_for(path)
     _write_new_file(path, blob)
-    _write_new_file(manifest_path,
-                    json.dumps(manifest, indent=2, sort_keys=True).encode())
 
     # Read back what is actually on disk before calling it a backup. One
     # that fails is deleted, so nothing unverified looks like a backup.
     try:
+        _write_new_file(manifest_path, json.dumps(
+            manifest, indent=2, sort_keys=True).encode())
         verify_backup(path, backup_key)
-    except BackupError:
+    except (BackupError, OSError):
         remove_backup(path)
         raise
 
@@ -657,10 +672,15 @@ def transfer(backup_path, destination, backup_key):
 
     with open(backup_path, "rb") as handle:
         _write_new_file(target, handle.read())
-    with open(manifest_path_for(backup_path), "rb") as handle:
-        _write_new_file(manifest_path_for(target), handle.read())
 
-    return verify_backup(target, backup_key)
+    # A failed copy is deleted too, so the transfer can be run again
+    try:
+        with open(manifest_path_for(backup_path), "rb") as handle:
+            _write_new_file(manifest_path_for(target), handle.read())
+        return verify_backup(target, backup_key)
+    except (BackupError, OSError):
+        remove_backup(target)
+        raise
 
 
 # ---------------------------------------------------

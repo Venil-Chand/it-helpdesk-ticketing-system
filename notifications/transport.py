@@ -224,7 +224,7 @@ class SmtpTransport:
             refused = self._connection.send_message(message)
 
         except smtplib.SMTPRecipientsRefused as error:
-            raise _by_code(error, "recipient") from None
+            raise self._by_code(error, "recipient") from None
 
         except smtplib.SMTPSenderRefused as error:
             # Affects every message: a configuration problem
@@ -234,10 +234,10 @@ class SmtpTransport:
             ) from None
 
         except smtplib.SMTPDataError as error:
-            raise _by_code(error, "data") from None
+            raise self._by_code(error, "data") from None
 
         except smtplib.SMTPResponseException as error:
-            raise _by_code(error, "send") from None
+            raise self._by_code(error, "send") from None
 
         # SMTPException is a subclass of OSError, so the specific SMTP
         # errors above must come first
@@ -257,6 +257,23 @@ class SmtpTransport:
 
         return None
 
+    def _by_code(self, error, stage):
+        """5xx is permanent, anything else may succeed later."""
+
+        if isinstance(error, smtplib.SMTPRecipientsRefused):
+            codes = [value[0] for value in error.recipients.values()]
+            code = codes[0] if codes else 0
+        else:
+            code = getattr(error, "smtp_code", 0) or 0
+
+        if code == 421:
+            # The server is closing the connection, and smtplib has closed
+            # its end: the next message needs a new one
+            self._drop()
+
+        kind = PERMANENT if 500 <= code < 600 else RETRY
+        return DeliveryError(kind, _describe(error, stage))
+
     def _drop(self):
         if self._connection is not None:
             self._discard(self._connection)
@@ -269,19 +286,6 @@ class SmtpTransport:
             except Exception:
                 self._discard(self._connection)
             self._connection = None
-
-
-def _by_code(error, stage):
-    """5xx is permanent, anything else may succeed later."""
-
-    if isinstance(error, smtplib.SMTPRecipientsRefused):
-        codes = [value[0] for value in error.recipients.values()]
-        code = codes[0] if codes else 0
-    else:
-        code = getattr(error, "smtp_code", 0) or 0
-
-    kind = PERMANENT if 500 <= code < 600 else RETRY
-    return DeliveryError(kind, _describe(error, stage))
 
 
 def make_transport(settings):

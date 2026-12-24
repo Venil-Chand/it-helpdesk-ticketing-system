@@ -354,6 +354,22 @@ class TestSmtpFailures(SmtpTestCase):
                 FakeSMTP.fail_send = [smtplib.SMTPDataError(code, b"x")]
                 self.fails(self.make(), kind)
 
+    def test_next_message_reconnects_after_the_server_closes(self):
+        # 421 means "closing the connection"; smtplib closes its end too
+        for failure in (
+            smtplib.SMTPRecipientsRefused(
+                {"bob@example.org": (421, b"closing")}),
+            smtplib.SMTPDataError(421, b"closing"),
+        ):
+            with self.subTest(failure=type(failure).__name__):
+                FakeSMTP.reset()
+                FakeSMTP.fail_send = [failure]
+                smtp = self.make()
+
+                self.fails(smtp, transport.RETRY, False)
+                smtp.send(message(), 2)
+                self.assertEqual(len(FakeSMTP.instances), 2)
+
     def test_sender_refused_stops_the_run(self):
         FakeSMTP.fail_send = [smtplib.SMTPSenderRefused(
             553, b"not allowed", "helpdesk@example.org"

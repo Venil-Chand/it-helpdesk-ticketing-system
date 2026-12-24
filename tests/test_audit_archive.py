@@ -185,6 +185,15 @@ class TestVerify(ArchiveTestCase):
         self.assertTrue(result.ok, result.problems)
         self.assertEqual((result.count, result.in_database), (2, 2))
 
+    def test_unicode_line_separators_in_a_value_do_not_split_the_event(self):
+        self.sql("INSERT INTO audit_events (actor, action) VALUES (?, ?)",
+                 ("cli:root (sudo by a\u2028b\x85c)", "password_reset"))
+        self.archive = os.path.join(self.dir, "separators.jsonl")
+        self.export(before="2999-01-01 00:00:00")
+
+        result = audit_archive.verify_archive(self.archive)
+        self.assertEqual(result.problems, [])
+
     def test_edited_archive_fails_its_checksum(self):
         self.rewrite(self.archive,
                      lambda text: text.replace("wrong password", "ok"))

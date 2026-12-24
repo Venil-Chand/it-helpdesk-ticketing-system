@@ -109,10 +109,10 @@ MUTANTS = (
     Mutant(
         "SMTP 5xx errors treated as temporary",
         "notifications/transport.py",
-        "    kind = PERMANENT if 500 <= code < 600 else RETRY\n"
-        "    return DeliveryError(",
-        "    kind = RETRY\n"
-        "    return DeliveryError(",
+        "        kind = PERMANENT if 500 <= code < 600 else RETRY\n"
+        "        return DeliveryError(",
+        "        kind = RETRY\n"
+        "        return DeliveryError(",
         unit=("test_notification_delivery.py",),
     ),
     Mutant(

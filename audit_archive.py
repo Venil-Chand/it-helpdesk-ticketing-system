@@ -263,7 +263,9 @@ def verify_archive(path):
         result.problems.append("archive checksum does not match manifest")
 
     try:
-        events = [json.loads(line) for line in data.decode().splitlines()]
+        # Split as bytes: str.splitlines() also splits at characters such as
+        # U+2028, which JSON leaves unescaped inside a value
+        events = [json.loads(line) for line in data.splitlines()]
     except (UnicodeDecodeError, ValueError):
         result.problems.append("archive is not valid JSON Lines")
         return result

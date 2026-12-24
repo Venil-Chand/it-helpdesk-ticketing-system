@@ -75,7 +75,7 @@ fi
 # clouds that translate the public address (Oracle Cloud, AWS) the server
 # only sees its private address, so the public one is given as PUBLIC_IP.
 if [[ $CI_MODE -eq 0 ]]; then
-    resolved=$(getent ahostsv4 "$STAGING_HOST" | awk 'NR == 1 { print $1 }')
+    resolved=$(getent ahostsv4 "$STAGING_HOST" | awk 'NR == 1 { print $1 }') || true
     mine=$(ip -4 -o addr show scope global | awk '{ sub("/.*", "", $4); print $4 }')
     [[ -n $resolved ]] && { grep -qx "$resolved" <<< "$mine" \
                             || [[ $resolved == "${PUBLIC_IP:-}" ]]; } \
