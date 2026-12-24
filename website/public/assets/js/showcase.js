@@ -857,9 +857,10 @@
       if (name === ticket.assignee) option.selected = true;
       assignee.appendChild(option);
     });
-    var stale = ticket.assignee && !(account(ticket.assignee) || {}).active;
+    // Keep them selected; otherwise saving a status change would unassign the ticket
+    var stale = ticket.assignee && !(isStaff(ticket.assignee) && account(ticket.assignee).active);
     if (stale) {
-      var current = h("option", { value: ticket.assignee, text: ticket.assignee + " (deactivated)", disabled: true });
+      var current = h("option", { value: ticket.assignee, text: ticket.assignee + " (current, no longer eligible)", disabled: true });
       current.selected = true;
       assignee.appendChild(current);
     }
@@ -873,7 +874,7 @@
       h("h4", { text: "Update ticket" }),
       h("div", { class: "field" }, h("label", { for: "sim-update-status", text: "Status" }), status),
       h("div", { class: "field" }, h("label", { for: "sim-update-assignee", text: "Assign to" }), assignee,
-        stale ? h("p", { class: "hint", text: "The current assignee is deactivated. Choose someone else." }) : null),
+        stale ? h("p", { class: "hint", text: "The current assignee can no longer receive tickets. Choose someone else." }) : null),
       h("button", { type: "submit", class: "btn btn-primary", "data-focus": "save-changes", text: "Save changes" })
     );
   }

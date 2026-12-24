@@ -330,6 +330,21 @@ class SiteBrowserTests(unittest.TestCase):
         expect(panel.locator("tbody tr").first).to_contain_text("technician → user")
         self.assert_clean()
 
+    def test_a_status_change_keeps_an_assignee_who_is_no_longer_staff(self):
+        page = self.open()
+        panel = self.sim(page)
+        self.role_tab(page, "Administrator").click()
+        panel.get_by_role("navigation").get_by_role("button", name="Users").click()
+        panel.get_by_label("Role for riley.tech").select_option("user")
+        riley = panel.get_by_role("row", name=re.compile("riley.tech"))
+        riley.get_by_role("button", name="Save role").click()
+        panel.get_by_role("navigation").get_by_role("button", name="Dashboard").click()
+        panel.get_by_role("button", name=re.compile("Outlook keeps asking")).click()
+        panel.get_by_label("Status").select_option("In Progress")
+        panel.get_by_role("button", name="Save changes").click()
+        expect(panel.locator(".facts-list")).to_contain_text("In Progress")
+        expect(panel.locator(".facts-list")).to_contain_text("riley.tech")
+
     def test_moving_the_clock_makes_a_ticket_overdue(self):
         page = self.open()
         panel = self.sim(page)
