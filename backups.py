@@ -512,14 +512,14 @@ def create_backup(db_path, directory, backup_key, *, now=None):
 
     manifest_path = manifest_path_for(path)
     _write_new_file(path, blob)
-    _write_new_file(manifest_path,
-                    json.dumps(manifest, indent=2, sort_keys=True).encode())
 
     # Read back what is actually on disk before calling it a backup. One
     # that fails is deleted, so nothing unverified looks like a backup.
     try:
+        _write_new_file(manifest_path, json.dumps(
+            manifest, indent=2, sort_keys=True).encode())
         verify_backup(path, backup_key)
-    except BackupError:
+    except (BackupError, OSError):
         remove_backup(path)
         raise
 
@@ -657,10 +657,15 @@ def transfer(backup_path, destination, backup_key):
 
     with open(backup_path, "rb") as handle:
         _write_new_file(target, handle.read())
-    with open(manifest_path_for(backup_path), "rb") as handle:
-        _write_new_file(manifest_path_for(target), handle.read())
 
-    return verify_backup(target, backup_key)
+    # A failed copy is deleted too, so the transfer can be run again
+    try:
+        with open(manifest_path_for(backup_path), "rb") as handle:
+            _write_new_file(manifest_path_for(target), handle.read())
+        return verify_backup(target, backup_key)
+    except (BackupError, OSError):
+        remove_backup(target)
+        raise
 
 
 # ---------------------------------------------------

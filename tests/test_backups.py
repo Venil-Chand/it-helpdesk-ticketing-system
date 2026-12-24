@@ -9,6 +9,7 @@ that the real helpdesk.db next to the code was not created or changed.
 """
 
 import base64
+import errno
 import json
 import os
 import sqlite3
@@ -93,6 +94,16 @@ class BackupTestCase(unittest.TestCase):
     def make_backup(self, **kwargs):
         return backups.create_backup(self.db_path, self.backup_dir, self.key,
                                      **kwargs)
+
+    def disk_full_at_the_manifest(self):
+        real_write = backups._write_new_file
+
+        def write(path, data):
+            if path.endswith(backups.MANIFEST_SUFFIX):
+                raise OSError(errno.ENOSPC, "No space left on device")
+            real_write(path, data)
+
+        return patch.object(backups, "_write_new_file", write)
 
 
 # ---------------------------------------------------
@@ -367,6 +378,13 @@ class TestCreateBackup(BackupTestCase):
         # The unverified file and its manifest are not left behind
         self.assertEqual(os.listdir(self.backup_dir), [])
 
+    def test_backup_without_a_manifest_is_not_left_behind(self):
+        with self.disk_full_at_the_manifest(), self.assertRaises(OSError):
+            self.make_backup()
+
+        # It would count as the newest backup, but cannot be verified
+        self.assertEqual(os.listdir(self.backup_dir), [])
+
 
 class TestVerifyBackup(BackupTestCase):
 
@@ -442,6 +460,16 @@ class TestTransfer(BackupTestCase):
             with self.assertRaisesRegex(backups.BackupError,
                                         "does not match its manifest"):
                 backups.transfer(result.path, self.offsite_dir, self.key)
+
+        self.assertEqual(os.listdir(self.offsite_dir), [])
+
+    def test_a_failed_transfer_can_be_run_again(self):
+        result = self.make_backup()
+
+        with self.disk_full_at_the_manifest(), self.assertRaises(OSError):
+            backups.transfer(result.path, self.offsite_dir, self.key)
+
+        backups.transfer(result.path, self.offsite_dir, self.key)
 
     def test_destination_must_exist_and_differ(self):
         result = self.make_backup()
