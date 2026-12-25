@@ -7,6 +7,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Group visible Open and In Progress tickets by elapsed UTC age under 24 hours, 1–6 days or at least a week.
 - Break down time to first resolution by current ticket priority, using the same visibility rules as the overall average.
 - Count visible tickets that moved from Resolved or Closed to Open or In Progress at least once.
 - Show average time to first recorded resolution for tickets visible to the dashboard user.

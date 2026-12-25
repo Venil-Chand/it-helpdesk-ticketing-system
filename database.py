@@ -1080,6 +1080,22 @@ def get_ticket_history(ticket_id):
 # DASHBOARD STATISTICS
 # ---------------------------------------------------
 
+def _ticket_ages(conn, username, now):
+    """Group active tickets by elapsed UTC time, excluding invalid or future dates."""
+    row = conn.execute("""
+        WITH ages AS (
+            SELECT julianday(?) - julianday(created_at) AS days
+            FROM tickets WHERE status IN ('Open', 'In Progress')
+              AND (? IS NULL OR created_by = ?)
+        )
+        SELECT COUNT(CASE WHEN days >= 0 AND days < 1 THEN 1 END) AS recent,
+               COUNT(CASE WHEN days >= 1 AND days < 7 THEN 1 END) AS waiting,
+               COUNT(CASE WHEN days >= 7 THEN 1 END) AS week_old
+        FROM ages
+    """, (now.isoformat(), username, username)).fetchone()
+    return dict(row)
+
+
 def _reopened_count(conn, username):
     """Count each visible ticket once even after repeated reopenings."""
     return conn.execute("""
@@ -1179,6 +1195,7 @@ def get_stats(username=None):
             "open": row["open"],
             "in_progress": row["in_progress"],
             "critical": row["critical"],
+            "ages": _ticket_ages(conn, username, datetime.now(timezone.utc)),
             "reopened": _reopened_count(conn, username),
             "resolution": resolution,
             "resolution_by_priority": by_priority,

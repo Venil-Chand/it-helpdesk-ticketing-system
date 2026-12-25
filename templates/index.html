@@ -107,6 +107,13 @@
 
 {% set active_sla = sla_filter|default('All') %}
 
+{% if stats.ages is defined %}
+    <p class="small text-muted mb-1">
+        Active ticket age · Under 24 hours <strong>{{ stats.ages.recent }}</strong>
+        · 1–6 days <strong>{{ stats.ages.waiting }}</strong>
+        · 7+ days <strong>{{ stats.ages.week_old }}</strong>
+    </p>
+{% endif %}
 {% if stats.reopened is defined %}
     <p class="small text-muted mb-1">Tickets reopened at least once <strong>{{ stats.reopened }}</strong></p>
 {% endif %}
