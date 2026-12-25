@@ -1080,6 +1080,22 @@ def get_ticket_history(ticket_id):
 # DASHBOARD STATISTICS
 # ---------------------------------------------------
 
+def _ticket_ages(conn, username, now):
+    """Group active tickets by elapsed UTC time, excluding invalid or future dates."""
+    row = conn.execute("""
+        WITH ages AS (
+            SELECT julianday(?) - julianday(created_at) AS days
+            FROM tickets WHERE status IN ('Open', 'In Progress')
+              AND (? IS NULL OR created_by = ?)
+        )
+        SELECT COUNT(CASE WHEN days >= 0 AND days < 1 THEN 1 END) AS recent,
+               COUNT(CASE WHEN days >= 1 AND days < 7 THEN 1 END) AS waiting,
+               COUNT(CASE WHEN days >= 7 THEN 1 END) AS week_old
+        FROM ages
+    """, (now.isoformat(), username, username)).fetchone()
+    return dict(row)
+
+
 def _reopened_count(conn, username):
     """Count each visible ticket once even after repeated reopenings."""
     return conn.execute("""
@@ -1090,6 +1106,25 @@ def _reopened_count(conn, username):
           AND h.new_value IN ('Open', 'In Progress')
           AND (? IS NULL OR t.created_by = ?)
     """, (username, username)).fetchone()[0]
+
+
+def _first_resolvers(conn):
+    """Attribute each first valid resolution to its recorded actor, even after reassignment."""
+    rows = conn.execute("""
+        WITH events AS (
+            SELECT h.actor, julianday(h.created_at) - julianday(t.created_at) AS days,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY t.id ORDER BY julianday(h.created_at), h.id
+                   ) AS position
+            FROM tickets t JOIN ticket_history h ON t.id = h.ticket_id
+            WHERE h.action = 'status_changed' AND h.field_name = 'status'
+              AND h.new_value = 'Resolved'
+              AND julianday(h.created_at) >= julianday(t.created_at)
+        )
+        SELECT actor, COUNT(*) AS tickets, ROUND(AVG(days) * 1440, 1) AS minutes
+        FROM events WHERE position = 1 GROUP BY actor ORDER BY actor
+    """)
+    return [dict(row) for row in rows]
 
 
 def _resolution_stats(conn, username):
@@ -1179,8 +1214,10 @@ def get_stats(username=None):
             "open": row["open"],
             "in_progress": row["in_progress"],
             "critical": row["critical"],
+            "ages": _ticket_ages(conn, username, datetime.now(timezone.utc)),
             "reopened": _reopened_count(conn, username),
             "resolution": resolution,
+            "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
         }
 
