@@ -1108,6 +1108,25 @@ def _reopened_count(conn, username):
     """, (username, username)).fetchone()[0]
 
 
+def _first_resolvers(conn):
+    """Attribute each first valid resolution to its recorded actor, even after reassignment."""
+    rows = conn.execute("""
+        WITH events AS (
+            SELECT h.actor, julianday(h.created_at) - julianday(t.created_at) AS days,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY t.id ORDER BY julianday(h.created_at), h.id
+                   ) AS position
+            FROM tickets t JOIN ticket_history h ON t.id = h.ticket_id
+            WHERE h.action = 'status_changed' AND h.field_name = 'status'
+              AND h.new_value = 'Resolved'
+              AND julianday(h.created_at) >= julianday(t.created_at)
+        )
+        SELECT actor, COUNT(*) AS tickets, ROUND(AVG(days) * 1440, 1) AS minutes
+        FROM events WHERE position = 1 GROUP BY actor ORDER BY actor
+    """)
+    return [dict(row) for row in rows]
+
+
 def _resolution_stats(conn, username):
     """Average minutes to the first recorded resolution per visible ticket."""
     rows = conn.execute("""
@@ -1198,6 +1217,7 @@ def get_stats(username=None):
             "ages": _ticket_ages(conn, username, datetime.now(timezone.utc)),
             "reopened": _reopened_count(conn, username),
             "resolution": resolution,
+            "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
         }
 

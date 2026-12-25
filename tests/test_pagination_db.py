@@ -65,6 +65,25 @@ class TestTicketPagination(unittest.TestCase):
         finally:
             conn.close()
 
+    def test_first_resolver_report_is_staff_only_and_ignores_repeat_events(self):
+        a = self.add_ticket("A")
+        b = self.add_ticket("B")
+        conn = db.get_db()
+        try:
+            conn.executemany("""
+                INSERT INTO ticket_history
+                (ticket_id, actor, action, field_name, old_value, new_value, created_at)
+                VALUES (?, ?, 'status_changed', 'status', 'Open', 'Resolved', ?)
+            """, [(a, "later", "2026-01-01 12:00:00"),
+                  (a, "tech", "2026-01-01 10:00:00"),
+                  (b, "tech", "2026-01-01 11:00:00")])
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(db.get_stats("alice")["resolvers"], [])
+        self.assertEqual(db.get_stats()["resolvers"],
+                         [{"actor": "tech", "tickets": 2, "minutes": 90}])
+
     def test_active_ticket_age_boundaries_and_ownership(self):
         from datetime import datetime, timezone
 
