@@ -204,6 +204,10 @@ class SlaRouteTestCase(unittest.TestCase):
 
 class TestSlaSummaryCards(SlaRouteTestCase):
 
+    def test_attainment_has_no_percentage_without_outcomes(self):
+        self.login_as("admin", "admin")
+        self.assertIn("No answered or overdue SLA tickets yet", self.get("/"))
+
     def test_cards_count_all_six_categories(self):
         self.login_as("admin", "admin")
         self.add_one_of_each("alice")
@@ -211,6 +215,7 @@ class TestSlaSummaryCards(SlaRouteTestCase):
 
         html = self.get("/")
 
+        self.assertIn("SLA met on 25.0% (1 of 4", html)
         self.assertEqual(self.cards(html), {
             "within": 1, "due_soon": 1, "overdue": 2,
             "met": 1, "breached": 1, "not_tracked": 1,
@@ -289,6 +294,7 @@ class TestSlaAuthorization(SlaRouteTestCase):
     def test_regular_user_cards_count_only_their_tickets(self):
         self.login_as("alice", "user")
 
+        self.assertIn("SLA met on 33.3% (1 of 3", self.get("/"))
         self.assertEqual(self.cards(self.get("/")),
                          dict.fromkeys(CARD_KEYS, 1))
 
