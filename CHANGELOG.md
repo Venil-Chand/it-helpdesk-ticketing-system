@@ -7,6 +7,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Average minutes to first response use visible tickets with recorded SLA responses at or after creation.
+- Show staff the number of Open and In Progress tickets per assignee, including the unassigned queue.
 - Staff can compare average minutes to first recorded resolution by the actor who resolved each ticket. Ties use history ID.
 - Group visible Open and In Progress tickets by elapsed UTC age under 24 hours, 1–6 days or at least a week.
 - Break down time to first resolution by current ticket priority, using the same visibility rules as the overall average.
