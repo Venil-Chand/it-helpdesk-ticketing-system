@@ -84,6 +84,21 @@ class TestTicketPagination(unittest.TestCase):
         self.assertEqual(db.get_stats()["resolvers"],
                          [{"actor": "tech", "tickets": 2, "minutes": 90}])
 
+    def test_workload_is_staff_only_and_counts_active_queues(self):
+        ticket = self.add_ticket("Assigned", status="In Progress")
+        self.add_ticket("Waiting")
+        self.add_ticket("Closed", status="Closed")
+        conn = db.get_db()
+        try:
+            conn.execute("UPDATE tickets SET assigned_to = 'tech' WHERE id = ?", (ticket,))
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(db.get_stats("alice")["workload"], [])
+        self.assertEqual(db.get_stats()["workload"], [
+            {"owner": None, "tickets": 1}, {"owner": "tech", "tickets": 1},
+        ])
+
     def test_active_ticket_age_boundaries_and_ownership(self):
         from datetime import datetime, timezone
 

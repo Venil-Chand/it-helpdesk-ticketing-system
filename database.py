@@ -1108,6 +1108,15 @@ def _reopened_count(conn, username):
     """, (username, username)).fetchone()[0]
 
 
+def _active_workload(conn):
+    """Count active tickets per current assignee, including the unassigned queue."""
+    return [dict(row) for row in conn.execute("""
+        SELECT NULLIF(assigned_to, '') AS owner, COUNT(*) AS tickets
+        FROM tickets WHERE status IN ('Open', 'In Progress')
+        GROUP BY NULLIF(assigned_to, '') ORDER BY tickets DESC, owner
+    """)]
+
+
 def _first_resolvers(conn):
     """Attribute each first valid resolution to its recorded actor, even after reassignment."""
     rows = conn.execute("""
@@ -1217,6 +1226,7 @@ def get_stats(username=None):
             "ages": _ticket_ages(conn, username, datetime.now(timezone.utc)),
             "reopened": _reopened_count(conn, username),
             "resolution": resolution,
+            "workload": _active_workload(conn) if username is None else [],
             "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
         }

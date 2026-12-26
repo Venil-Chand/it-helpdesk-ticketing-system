@@ -1203,3 +1203,5 @@ Break down time to first resolution by current ticket priority, using the same v
 Group visible Open and In Progress tickets by elapsed UTC age under 24 hours, 1–6 days or at least a week.
 
 Staff can compare average minutes to first recorded resolution by the actor who resolved each ticket. Ties use history ID.
+
+Show staff the number of Open and In Progress tickets per assignee, including the unassigned queue.

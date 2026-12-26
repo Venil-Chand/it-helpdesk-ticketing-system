@@ -117,6 +117,16 @@
 {% if stats.reopened is defined %}
     <p class="small text-muted mb-1">Tickets reopened at least once <strong>{{ stats.reopened }}</strong></p>
 {% endif %}
+{% if stats.workload is defined and stats.workload %}
+    <details class="small mb-3">
+        <summary>Active workload by assignee</summary>
+        <ul>
+        {% for row in stats.workload %}
+            <li>{{ row.owner or "Unassigned" }} ({{ row.tickets }})</li>
+        {% endfor %}
+        </ul>
+    </details>
+{% endif %}
 {% if stats.resolvers is defined and stats.resolvers %}
     <details class="small mb-3">
         <summary>Time to first resolution by staff member</summary>
