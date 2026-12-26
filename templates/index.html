@@ -117,6 +117,12 @@
 {% if stats.reopened is defined %}
     <p class="small text-muted mb-1">Tickets reopened at least once <strong>{{ stats.reopened }}</strong></p>
 {% endif %}
+{% if stats.response_times is defined and stats.response_times.tickets %}
+    <p class="small text-muted mb-1">
+        Average time to first response <strong>{{ stats.response_times.minutes }} min</strong>
+        ({{ stats.response_times.tickets }} tickets with recorded responses)
+    </p>
+{% endif %}
 {% if stats.workload is defined and stats.workload %}
     <details class="small mb-3">
         <summary>Active workload by assignee</summary>

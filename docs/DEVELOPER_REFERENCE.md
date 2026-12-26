@@ -1205,3 +1205,5 @@ Group visible Open and In Progress tickets by elapsed UTC age under 24 hours, 1â
 Staff can compare average minutes to first recorded resolution by the actor who resolved each ticket. Ties use history ID.
 
 Show staff the number of Open and In Progress tickets per assignee, including the unassigned queue.
+
+Average minutes to first response use visible tickets with recorded SLA responses at or after creation.

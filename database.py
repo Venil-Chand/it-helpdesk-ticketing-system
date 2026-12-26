@@ -1108,6 +1108,19 @@ def _reopened_count(conn, username):
     """, (username, username)).fetchone()[0]
 
 
+def _response_times(conn, username):
+    """Average elapsed minutes for visible tickets with recorded first responses."""
+    row = conn.execute(f"""
+        SELECT COUNT(*) AS tickets,
+               ROUND(AVG(julianday(s.first_response_at) - julianday(t.created_at)) * 1440, 1) AS minutes
+        FROM tickets t JOIN ticket_sla s ON s.ticket_id = t.id
+        WHERE (? IS NULL OR t.created_by = ?)
+          AND {_readable_timestamp_sql("s.first_response_at")}
+          AND julianday(s.first_response_at) >= julianday(t.created_at)
+    """, (username, username)).fetchone()
+    return dict(row)
+
+
 def _active_workload(conn):
     """Count active tickets per current assignee, including the unassigned queue."""
     return [dict(row) for row in conn.execute("""
@@ -1226,6 +1239,7 @@ def get_stats(username=None):
             "ages": _ticket_ages(conn, username, datetime.now(timezone.utc)),
             "reopened": _reopened_count(conn, username),
             "resolution": resolution,
+            "response_times": _response_times(conn, username),
             "workload": _active_workload(conn) if username is None else [],
             "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,

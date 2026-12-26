@@ -84,6 +84,25 @@ class TestTicketPagination(unittest.TestCase):
         self.assertEqual(db.get_stats()["resolvers"],
                          [{"actor": "tech", "tickets": 2, "minutes": 90}])
 
+    def test_first_response_minutes_exclude_missing_and_negative_intervals(self):
+        a = self.add_ticket("A")
+        b = self.add_ticket("B", created_by="bob")
+        c = self.add_ticket("Invalid")
+        self.add_ticket("Missing")
+        self.assertEqual(db.get_stats()["response_times"], {"tickets": 0, "minutes": None})
+        conn = db.get_db()
+        try:
+            conn.executemany("""
+                INSERT INTO ticket_sla (ticket_id, response_due_at, first_response_at)
+                VALUES (?, '2026-01-01T12:00:00+00:00', ?)
+            """, [(a, "2026-01-01T09:30:00+00:00"), (b, "2026-01-01T10:00:00+00:00"),
+                  (c, "2026-01-01T08:00:00+00:00")])
+            conn.commit()
+        finally:
+            conn.close()
+        self.assertEqual(db.get_stats("alice")["response_times"], {"tickets": 1, "minutes": 30})
+        self.assertEqual(db.get_stats()["response_times"], {"tickets": 2, "minutes": 45})
+
     def test_workload_is_staff_only_and_counts_active_queues(self):
         ticket = self.add_ticket("Assigned", status="In Progress")
         self.add_ticket("Waiting")
