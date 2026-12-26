@@ -173,6 +173,17 @@
             Response SLA
         </h2>
 
+        {% set counts = sla_stats|default({}) %}
+        {% set met = counts.get("Met", 0) %}
+        {% set assessed = met + counts.get("Breached", 0) + counts.get("Overdue", 0) %}
+        <span class="small">
+            {% if assessed %}
+                SLA met on {{ "%.1f"|format(100 * met / assessed) }}% ({{ met }} of {{ assessed }} answered or overdue tickets)
+            {% else %}
+                No answered or overdue SLA tickets yet
+            {% endif %}
+        </span>
+
         {% if evaluated_at is defined %}
             <span class="text-muted small">
                 as of

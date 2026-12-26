@@ -7,6 +7,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Response SLA attainment divides Met by Met plus Breached plus Overdue for visible tickets. Pending and untracked cases are excluded.
 - Average minutes to first response use visible tickets with recorded SLA responses at or after creation.
 - Show staff the number of Open and In Progress tickets per assignee, including the unassigned queue.
 - Staff can compare average minutes to first recorded resolution by the actor who resolved each ticket. Ties use history ID.

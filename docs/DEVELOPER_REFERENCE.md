@@ -1207,3 +1207,5 @@ Staff can compare average minutes to first recorded resolution by the actor who 
 Show staff the number of Open and In Progress tickets per assignee, including the unassigned queue.
 
 Average minutes to first response use visible tickets with recorded SLA responses at or after creation.
+
+Response SLA attainment divides Met by Met plus Breached plus Overdue for visible tickets. Pending and untracked cases are excluded.
