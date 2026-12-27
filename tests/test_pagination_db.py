@@ -103,6 +103,17 @@ class TestTicketPagination(unittest.TestCase):
         self.assertEqual(db.get_stats("alice")["response_times"], {"tickets": 1, "minutes": 30})
         self.assertEqual(db.get_stats()["response_times"], {"tickets": 2, "minutes": 45})
 
+    def test_duplicate_candidates_are_staff_only_and_exclude_closed_tickets(self):
+        first = self.add_ticket("Printer offline")
+        last = self.add_ticket(" printer OFFLINE ", created_by="bob", status="In Progress")
+        self.add_ticket("Printer offline", status="Resolved")
+        self.add_ticket("Printer online")
+        self.assertEqual(db.get_stats("alice")["duplicates"], [])
+        groups = db.get_stats()["duplicates"]
+        self.assertEqual(len(groups), 1)
+        self.assertEqual((groups[0]["first_id"], groups[0]["latest_id"], groups[0]["tickets"]),
+                         (first, last, 2))
+
     def test_workload_is_staff_only_and_counts_active_queues(self):
         ticket = self.add_ticket("Assigned", status="In Progress")
         self.add_ticket("Waiting")

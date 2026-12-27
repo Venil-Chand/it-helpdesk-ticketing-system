@@ -1209,3 +1209,5 @@ Show staff the number of Open and In Progress tickets per assignee, including th
 Average minutes to first response use visible tickets with recorded SLA responses at or after creation.
 
 Response SLA attainment divides Met by Met plus Breached plus Overdue for visible tickets. Pending and untracked cases are excluded.
+
+Staff can compare first and latest active tickets for ten recent matching titles. SQLite NOCASE ignores ASCII case and TRIM removes surrounding spaces. No tickets are merged.

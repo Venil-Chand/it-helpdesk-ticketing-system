@@ -123,6 +123,19 @@
         ({{ stats.response_times.tickets }} tickets with recorded responses)
     </p>
 {% endif %}
+{% if stats.duplicates is defined and stats.duplicates %}
+    <details class="small mb-3">
+        <summary>Possible duplicate tickets by active title</summary>
+        <ul>
+        {% for group in stats.duplicates %}
+            <li class="text-break">{{ group.title }} ({{ group.tickets }} tickets)
+                <a href="{{ url_for('tickets.ticket_detail', ticket_id=group.first_id) }}">First #{{ group.first_id }}</a>
+                <a href="{{ url_for('tickets.ticket_detail', ticket_id=group.latest_id) }}">Latest #{{ group.latest_id }}</a>
+            </li>
+        {% endfor %}
+        </ul>
+    </details>
+{% endif %}
 {% if stats.workload is defined and stats.workload %}
     <details class="small mb-3">
         <summary>Active workload by assignee</summary>

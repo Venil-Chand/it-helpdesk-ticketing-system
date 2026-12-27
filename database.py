@@ -1121,6 +1121,18 @@ def _response_times(conn, username):
     return dict(row)
 
 
+def _possible_duplicates(conn):
+    """Show staff the ten most recently filed pairs with matching active titles."""
+    return [dict(row) for row in conn.execute("""
+        SELECT MIN(id) AS first_id, MAX(id) AS latest_id, COUNT(*) AS tickets,
+               TRIM(title) AS title
+        FROM tickets
+        WHERE status IN ('Open', 'In Progress') AND TRIM(title) <> ''
+        GROUP BY TRIM(title) COLLATE NOCASE
+        HAVING COUNT(*) > 1 ORDER BY MAX(id) DESC LIMIT 10
+    """)]
+
+
 def _active_workload(conn):
     """Count active tickets per current assignee, including the unassigned queue."""
     return [dict(row) for row in conn.execute("""
@@ -1240,6 +1252,7 @@ def get_stats(username=None):
             "reopened": _reopened_count(conn, username),
             "resolution": resolution,
             "response_times": _response_times(conn, username),
+            "duplicates": _possible_duplicates(conn) if username is None else [],
             "workload": _active_workload(conn) if username is None else [],
             "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
