@@ -22,6 +22,7 @@ e2e/requirements.txt installed, and "playwright install chromium"):
     python -m unittest discover -s e2e -v
 """
 
+from datetime import datetime, timezone
 import csv
 import http.server
 import io
@@ -749,8 +750,9 @@ class TestNotificationRecovery(BrowserTestCase):
         notification_id = self.queue_one_notification("Flaky relay")
         smtp = FakeSmtpServer("451 4.3.0 please try again later")
         self.addCleanup(smtp.close)
-        env = smtp.env(NOTIFICATION_RETRY_BASE_SECONDS=1,
-                       NOTIFICATION_RETRY_MAX_SECONDS=1,
+        # Leave enough time to launch the second Flask process on busy CI hosts.
+        env = smtp.env(NOTIFICATION_RETRY_BASE_SECONDS=10,
+                       NOTIFICATION_RETRY_MAX_SECONDS=10,
                        NOTIFICATION_MAX_ATTEMPTS=2)
 
         # First attempt: a temporary refusal schedules a delayed retry
@@ -769,7 +771,10 @@ class TestNotificationRecovery(BrowserTestCase):
             first_retry_at)
 
         # Second refusal reaches the attempt limit: permanently failed
-        time.sleep(1.5)
+        due = datetime.fromisoformat(first_retry_at.replace("Z", "+00:00"))
+        delay = (due - datetime.now(timezone.utc)).total_seconds()
+        self.assertLessEqual(delay, 10)
+        time.sleep(max(0, delay) + 0.1)
         self.server.send_notifications(env=env)
         row = self.notification(notification_id)
         self.assertEqual((row["status"], row["attempts"]), ("failed", 2),

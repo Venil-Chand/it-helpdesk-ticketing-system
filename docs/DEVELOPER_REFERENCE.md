@@ -1213,3 +1213,5 @@ Response SLA attainment divides Met by Met plus Breached plus Overdue for visibl
 Staff can compare first and latest active tickets for ten recent matching titles. SQLite NOCASE ignores ASCII case and TRIM removes surrounding spaces. No tickets are merged.
 
 Staff may update up to 50 selected ticket statuses together. A missing ticket or changed status cancels the batch. Assignments stay intact and events share a transaction.
+
+Browser recovery coverage now waits for the recorded retry deadline and allows time for CLI startup on busy hosts.
