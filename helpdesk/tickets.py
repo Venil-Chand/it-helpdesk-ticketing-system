@@ -252,6 +252,30 @@ def ticket_detail(ticket_id):
 # UPDATE TICKET
 # ---------------------------------------------------
 
+@bp.route("/tickets/bulk-status", methods=["POST"])
+@staff_required
+def bulk_status():
+    status = request.form.get("status")
+    choices = request.form.getlist("selection")
+    if status not in STATUSES or not 1 <= len(choices) <= 50:
+        abort(400)
+    selected = {}
+    for choice in choices:
+        raw, _, expected = choice.partition(":")
+        if not raw.isascii() or not raw.isdigit() or len(raw) > 19 or expected not in STATUSES:
+            abort(400)
+        ticket_id = int(raw)
+        if not is_positive_integer(ticket_id) or ticket_id in selected:
+            abort(400)
+        selected[ticket_id] = expected
+    count = db.update_statuses(selected, status, actor=g.user.username)
+    if count is None:
+        flash("Selection changed. Nothing saved. Review the tickets and retry.", "warning")
+    else:
+        flash(f"Updated {count} tickets.", "success")
+    return redirect(url_for("dashboard.index"))
+
+
 @bp.route(
     "/tickets/<int:ticket_id>/update",
     methods=["POST"]

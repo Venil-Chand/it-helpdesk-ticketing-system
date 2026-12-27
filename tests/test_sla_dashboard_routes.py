@@ -202,6 +202,37 @@ class SlaRouteTestCase(unittest.TestCase):
 # 1. SUMMARY STATISTICS
 # ---------------------------------------------------
 
+class TestBulkStatus(SlaRouteTestCase):
+    def test_staff_status_batch_rejects_stale_selection_and_records_changes(self):
+        self.login_as("admin", "admin")
+        a, b = self.add_ticket(), self.add_ticket()
+        self.assertIn(f'value="{a}:Open"', self.get("/"))
+        data = {"selection": [f"{a}:Open", f"{b}:Closed"], "status": "Resolved"}
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertEqual(db.get_ticket(a)["status"], "Open")
+        data["selection"][1] = f"{b}:Open"
+        response = self.client.post("/tickets/bulk-status", data=data)
+        self.assertEqual(response.status_code, 302)
+        for key in (a, b):
+            self.assertEqual(db.get_ticket(key)["status"], "Resolved")
+            self.assertEqual(db.get_ticket_history(key)[0]["actor"], "admin")
+
+    def test_user_cannot_update_even_own_ticket(self):
+        self.login_as("alice", "user")
+        key = self.add_ticket()
+        self.client.post("/tickets/bulk-status",
+                         data={"selection": f"{key}:Open", "status": "Closed"})
+        self.assertEqual(db.get_ticket(key)["status"], "Open")
+
+    def test_failed_notification_rolls_back_entire_batch(self):
+        a, b = self.add_ticket(), self.add_ticket()
+        with patch("database.notification_events.ticket_changed", side_effect=[None, RuntimeError]):
+            with self.assertRaises(RuntimeError):
+                db.update_statuses({a: "Open", b: "Open"}, "Closed", actor="admin")
+        self.assertEqual(db.get_ticket(a)["status"], "Open")
+        self.assertFalse(db.get_ticket_history(a))
+
+
 class TestSlaSummaryCards(SlaRouteTestCase):
 
     def test_attainment_has_no_percentage_without_outcomes(self):

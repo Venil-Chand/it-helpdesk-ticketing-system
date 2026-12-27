@@ -123,6 +123,19 @@
         ({{ stats.response_times.tickets }} tickets with recorded responses)
     </p>
 {% endif %}
+{% if stats.duplicates is defined and stats.duplicates %}
+    <details class="small mb-3">
+        <summary>Possible duplicate tickets by active title</summary>
+        <ul>
+        {% for group in stats.duplicates %}
+            <li class="text-break">{{ group.title }} ({{ group.tickets }} tickets)
+                First #{{ group.first_id }} · Latest #{{ group.latest_id }}
+                <a href="{{ url_for('dashboard.index', q=group.title) }}">Search this title</a>
+            </li>
+        {% endfor %}
+        </ul>
+    </details>
+{% endif %}
 {% if stats.workload is defined and stats.workload %}
     <details class="small mb-3">
         <summary>Active workload by assignee</summary>
@@ -421,6 +434,19 @@
 
 {% if tickets %}
 
+    {% if g.user and g.user.is_staff %}
+    <form id="bulk-status" method="post" action="{{ url_for('tickets.bulk_status') }}"
+          class="d-flex gap-2 align-items-center flex-wrap mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="bulk-target">Set status for up to 50 selected tickets</label>
+        <select class="form-select w-auto" id="bulk-target" name="status" required>
+            <option value="">Choose status</option>
+            {% for state in statuses if state != 'All' %}<option>{{ state }}</option>{% endfor %}
+        </select>
+        <button class="btn btn-outline-primary" type="submit">Update selected</button>
+    </form>
+    {% endif %}
+
     <div class="table-responsive">
 
         <table class="table table-hover align-middle shadow-sm rounded overflow-hidden">
@@ -450,6 +476,10 @@
 
                         <!-- Ticket ID -->
                         <td>
+                            {% if g.user and g.user.is_staff %}
+                            <input type="checkbox" form="bulk-status" name="selection"
+                                   value="{{ t['id'] }}:{{ t['status'] }}" aria-label="Select ticket {{ t['id'] }}">
+                            {% endif %}
                             <span class="text-muted">
                                 #{{ t['id'] }}
                             </span>
