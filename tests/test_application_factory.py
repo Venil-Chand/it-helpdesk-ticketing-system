@@ -56,6 +56,7 @@ EXPECTED_ROUTES = {
      "tickets.update_ticket"),
     ("/tickets/<int:ticket_id>/comment", frozenset({"POST"}),
      "tickets.add_comment"),
+    ("/tickets/bulk-status", frozenset({"POST"}), "tickets.bulk_status"),
     ("/tickets/export", frozenset({"GET"}), "reports.export_tickets"),
     ("/static/<path:filename>", frozenset({"GET"}), "static"),
 }

@@ -1211,3 +1211,5 @@ Average minutes to first response use visible tickets with recorded SLA response
 Response SLA attainment divides Met by Met plus Breached plus Overdue for visible tickets. Pending and untracked cases are excluded.
 
 Staff can compare first and latest active tickets for ten recent matching titles. SQLite NOCASE ignores ASCII case and TRIM removes surrounding spaces. No tickets are merged.
+
+Staff may update up to 50 selected ticket statuses together. A missing ticket or changed status cancels the batch. Assignments stay intact and events share a transaction.

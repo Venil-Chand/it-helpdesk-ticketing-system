@@ -7,6 +7,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Staff may update up to 50 selected ticket statuses together. A missing ticket or changed status cancels the batch. Assignments stay intact and events share a transaction.
 - Staff can compare first and latest active tickets for ten recent matching titles. SQLite NOCASE ignores ASCII case and TRIM removes surrounding spaces. No tickets are merged.
 - Response SLA attainment divides Met by Met plus Breached plus Overdue for visible tickets. Pending and untracked cases are excluded.
 - Average minutes to first response use visible tickets with recorded SLA responses at or after creation.

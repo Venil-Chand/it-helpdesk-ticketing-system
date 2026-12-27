@@ -780,6 +780,58 @@ def find_ineligible_assignments(path=None):
 # UPDATE TICKET
 # ---------------------------------------------------
 
+def _apply_changes(conn, ticket_id, status, assigned_to, actor, changes):
+    """Apply changes and enqueue their events inside the caller's transaction."""
+    conn.execute(
+        '''
+        UPDATE tickets
+        SET status = ?,
+            assigned_to = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        ''',
+        (status, assigned_to, ticket_id)
+    )
+
+    # Status and assignment are recorded as separate events
+    recorded = []
+
+    for action, field_name, old_value, new_value in changes:
+        history_id = _record_event(
+            conn, ticket_id, actor, action,
+            field_name, old_value, new_value
+        )
+        recorded.append(
+            (history_id, action, field_name, old_value, new_value)
+        )
+
+    notification_events.ticket_changed(
+        conn, ticket_id=ticket_id, actor=actor, changes=recorded
+    )
+
+
+def update_statuses(selected, status, *, actor):
+    """Return the change count or None if the selection is stale."""
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            pending = []
+            for ticket_id, expected in selected.items():
+                row = conn.execute("SELECT status, assigned_to FROM tickets WHERE id = ?",
+                                   (ticket_id,)).fetchone()
+                if row is None or row["status"] != expected:
+                    return None
+                if expected != status:
+                    pending.append((ticket_id, expected, row["assigned_to"]))
+            for ticket_id, old, assigned_to in pending:
+                changes = [("status_changed", "status", old, status)]
+                _apply_changes(conn, ticket_id, status, assigned_to, actor, changes)
+            return len(pending)
+    finally:
+        conn.close()
+
+
 def update_ticket(ticket_id, status, assigned_to, *, actor):
     """
     Update ticket status and assignment, recording each real change.
@@ -850,32 +902,7 @@ def update_ticket(ticket_id, status, assigned_to, *, actor):
             if not changes:
                 return []
 
-            conn.execute(
-                '''
-                UPDATE tickets
-                SET status = ?,
-                    assigned_to = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-                ''',
-                (status, assigned_to, ticket_id)
-            )
-
-            # Status and assignment are recorded as separate events
-            recorded = []
-
-            for action, field_name, old_value, new_value in changes:
-                history_id = _record_event(
-                    conn, ticket_id, actor, action,
-                    field_name, old_value, new_value
-                )
-                recorded.append(
-                    (history_id, action, field_name, old_value, new_value)
-                )
-
-            notification_events.ticket_changed(
-                conn, ticket_id=ticket_id, actor=actor, changes=recorded
-            )
+            _apply_changes(conn, ticket_id, status, assigned_to, actor, changes)
 
         return changes
 
