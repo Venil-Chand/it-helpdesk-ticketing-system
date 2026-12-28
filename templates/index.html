@@ -136,6 +136,23 @@
         </ul>
     </details>
 {% endif %}
+{% if stats.monthly is defined and stats.monthly %}
+    <details class="small mb-3">
+        <summary>Performance by ticket creation month (UTC)</summary>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <caption>Latest 12 active months. Outcomes reflect current status.</caption>
+                <thead><tr><th>Month</th><th>Opened</th><th>Resolved or closed</th><th>Avg. first response (min)</th></tr></thead>
+                <tbody>
+                {% for row in stats.monthly %}
+                    <tr><th scope="row">{{ row.month }}</th><td>{{ row.opened }}</td><td>{{ row.completed }}</td>
+                        <td>{{ row.response_minutes if row.response_minutes is not none else "N/A" }}</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </details>
+{% endif %}
 {% if stats.workload is defined and stats.workload %}
     <details class="small mb-3">
         <summary>Active workload by assignee</summary>

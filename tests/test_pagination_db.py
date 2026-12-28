@@ -129,6 +129,16 @@ class TestTicketPagination(unittest.TestCase):
             {"owner": None, "tickets": 1}, {"owner": "tech", "tickets": 1},
         ])
 
+    def test_monthly_report_groups_visible_creation_months_across_years(self):
+        self.add_ticket("Old", created_at="2025-12-31 23:59:59", status="Closed")
+        self.add_ticket("New")
+        self.add_ticket("Other", created_by="bob", status="Resolved")
+        rows = db.get_stats("alice")["monthly"]
+        self.assertEqual([(r["month"], r["opened"], r["completed"]) for r in rows],
+                         [("2026-01", 1, 0), ("2025-12", 1, 1)])
+        self.assertIsNone(rows[0]["response_minutes"])
+        self.assertEqual(db.get_stats()["monthly"][0]["opened"], 2)
+
     def test_active_ticket_age_boundaries_and_ownership(self):
         from datetime import datetime, timezone
 

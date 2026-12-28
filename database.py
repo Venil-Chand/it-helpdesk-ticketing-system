@@ -1160,6 +1160,20 @@ def _possible_duplicates(conn):
     """)]
 
 
+def _monthly_performance(conn, username):
+    """Group visible tickets by creation month and report their current outcomes."""
+    return [dict(row) for row in conn.execute("""
+        SELECT strftime('%Y-%m', t.created_at) AS month, COUNT(*) AS opened,
+               SUM(t.status IN ('Resolved', 'Closed')) AS completed,
+               ROUND(AVG(CASE WHEN julianday(s.first_response_at) >= julianday(t.created_at)
+                              THEN julianday(s.first_response_at) - julianday(t.created_at)
+                         END) * 1440, 1) AS response_minutes
+        FROM tickets t LEFT JOIN ticket_sla s ON s.ticket_id = t.id
+        WHERE (? IS NULL OR t.created_by = ?) AND julianday(t.created_at) IS NOT NULL
+        GROUP BY month ORDER BY month DESC LIMIT 12
+    """, (username, username))]
+
+
 def _active_workload(conn):
     """Count active tickets per current assignee, including the unassigned queue."""
     return [dict(row) for row in conn.execute("""
@@ -1280,6 +1294,7 @@ def get_stats(username=None):
             "resolution": resolution,
             "response_times": _response_times(conn, username),
             "duplicates": _possible_duplicates(conn) if username is None else [],
+            "monthly": _monthly_performance(conn, username),
             "workload": _active_workload(conn) if username is None else [],
             "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
