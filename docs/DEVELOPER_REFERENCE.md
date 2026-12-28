@@ -1215,3 +1215,7 @@ Staff can compare first and latest active tickets for ten recent matching titles
 Staff may update up to 50 selected ticket statuses together. A missing ticket or changed status cancels the batch. Assignments stay intact and events share a transaction.
 
 Browser recovery coverage now waits for the recorded retry deadline and allows time for CLI startup on busy hosts.
+
+Monthly performance groups visible tickets by UTC creation month for the latest 12 months with tickets. Outcomes reflect current status and average minutes exclude missing or negative first responses.
+
+Staff can assign up to 50 selected tickets to active support accounts. A changed assignee or status cancels the whole batch. Assignments preserve status and record notifications and audit history.

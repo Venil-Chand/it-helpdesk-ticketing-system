@@ -717,27 +717,29 @@ def get_assignee_problem(username):
 
 
 def get_assignable_users():
+    conn = get_db()
+    try:
+        return _assignable_users(conn)
+    finally:
+        conn.close()
+
+
+def _assignable_users(conn):
     """Usernames that may receive tickets right now, alphabetically."""
 
     roles = sorted(ASSIGNABLE_ROLES)
 
-    conn = get_db()
+    rows = conn.execute(
+        f"""
+        SELECT username FROM users
+        WHERE is_active = 1
+          AND role IN ({", ".join("?" for _ in roles)})
+        ORDER BY username
+        """,
+        roles
+    ).fetchall()
 
-    try:
-        rows = conn.execute(
-            f"""
-            SELECT username FROM users
-            WHERE is_active = 1
-              AND role IN ({", ".join("?" for _ in roles)})
-            ORDER BY username
-            """,
-            roles
-        ).fetchall()
-
-        return [row["username"] for row in rows]
-
-    finally:
-        conn.close()
+    return [row["username"] for row in rows]
 
 
 def find_ineligible_assignments(path=None):
@@ -808,6 +810,32 @@ def _apply_changes(conn, ticket_id, status, assigned_to, actor, changes):
     notification_events.ticket_changed(
         conn, ticket_id=ticket_id, actor=actor, changes=recorded
     )
+
+
+def assign_selected(selected, assignee, *, actor):
+    """Check all expected statuses and owners before changing any assignment."""
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            problem = _assignee_problem(conn, assignee)
+            if not assignee or problem:
+                raise InvalidAssigneeError(assignee, problem or "missing assignee")
+            pending = []
+            for ticket_id, (status, owner) in selected.items():
+                row = conn.execute("SELECT status, assigned_to FROM tickets WHERE id = ?",
+                                   (ticket_id,)).fetchone()
+                if row is None or row["status"] != status or (row["assigned_to"] or "") != owner:
+                    return None
+                if owner != assignee:
+                    pending.append((ticket_id, status, owner))
+            for ticket_id, status, owner in pending:
+                action = "reassigned" if owner else "assigned"
+                changes = [(action, "assigned_to", owner or None, assignee)]
+                _apply_changes(conn, ticket_id, status, assignee, actor, changes)
+            return len(pending)
+    finally:
+        conn.close()
 
 
 def update_statuses(selected, status, *, actor):
@@ -1160,6 +1188,20 @@ def _possible_duplicates(conn):
     """)]
 
 
+def _monthly_performance(conn, username):
+    """Group visible tickets by creation month and report their current outcomes."""
+    return [dict(row) for row in conn.execute("""
+        SELECT strftime('%Y-%m', t.created_at) AS month, COUNT(*) AS opened,
+               SUM(t.status IN ('Resolved', 'Closed')) AS completed,
+               ROUND(AVG(CASE WHEN julianday(s.first_response_at) >= julianday(t.created_at)
+                              THEN julianday(s.first_response_at) - julianday(t.created_at)
+                         END) * 1440, 1) AS response_minutes
+        FROM tickets t LEFT JOIN ticket_sla s ON s.ticket_id = t.id
+        WHERE (? IS NULL OR t.created_by = ?) AND julianday(t.created_at) IS NOT NULL
+        GROUP BY month ORDER BY month DESC LIMIT 12
+    """, (username, username))]
+
+
 def _active_workload(conn):
     """Count active tickets per current assignee, including the unassigned queue."""
     return [dict(row) for row in conn.execute("""
@@ -1280,6 +1322,8 @@ def get_stats(username=None):
             "resolution": resolution,
             "response_times": _response_times(conn, username),
             "duplicates": _possible_duplicates(conn) if username is None else [],
+            "monthly": _monthly_performance(conn, username),
+            "assignees": _assignable_users(conn) if username is None else [],
             "workload": _active_workload(conn) if username is None else [],
             "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
