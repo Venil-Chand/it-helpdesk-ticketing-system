@@ -257,7 +257,10 @@ def ticket_detail(ticket_id):
 def bulk_status():
     status = request.form.get("status")
     choices = request.form.getlist("selection")
-    if status not in STATUSES or not 1 <= len(choices) <= 50:
+    operation = request.form.get("operation", "status")
+    if operation not in ("status", "assign") or not 1 <= len(choices) <= 50:
+        abort(400)
+    if operation == "status" and status not in STATUSES:
         abort(400)
     selected = {}
     for choice in choices:
@@ -268,7 +271,23 @@ def bulk_status():
         if not is_positive_integer(ticket_id) or ticket_id in selected:
             abort(400)
         selected[ticket_id] = expected
-    count = db.update_statuses(selected, status, actor=g.user.username)
+    if operation == "assign":
+        assignee = request.form.get("assignee", "")
+        if not assignee or len(assignee) > validation.MAX_USERNAME_LENGTH:
+            abort(400)
+        batch = {}
+        for key, expected in selected.items():
+            owner = request.form.get(f"owner_{key}")
+            if owner is None:
+                abort(400)
+            batch[key] = (expected, owner)
+        try:
+            count = db.assign_selected(batch, assignee, actor=g.user.username)
+        except db.InvalidAssigneeError:
+            flash("Select an active technician or administrator.", "danger")
+            return redirect(url_for("dashboard.index"))
+    else:
+        count = db.update_statuses(selected, status, actor=g.user.username)
     if count is None:
         flash("Selection changed. Nothing saved. Review the tickets and retry.", "warning")
     else:

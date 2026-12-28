@@ -203,6 +203,25 @@ class SlaRouteTestCase(unittest.TestCase):
 # ---------------------------------------------------
 
 class TestBulkStatus(SlaRouteTestCase):
+    def test_staff_assignment_rejects_stale_or_ineligible_then_audits(self):
+        self.login_as("admin", "admin")
+        a, b = self.add_ticket(), self.add_ticket()
+        self.assertIn('name="assignee"', self.get("/"))
+        data = {"operation": "assign", "assignee": "alice", "selection": [f"{a}:Open", f"{b}:Open"],
+                f"owner_{a}": "", f"owner_{b}": ""}
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertFalse(db.get_ticket(a)["assigned_to"])
+        data["assignee"] = "tech1"
+        data[f"owner_{b}"] = "admin"
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertFalse(db.get_ticket(a)["assigned_to"])
+        data[f"owner_{b}"] = ""
+        self.client.post("/tickets/bulk-status", data=data)
+        for key in (a, b):
+            self.assertEqual(db.get_ticket(key)["assigned_to"], "tech1")
+            self.assertEqual(db.get_ticket(key)["status"], "Open")
+            self.assertEqual(db.get_ticket_history(key)[0]["action"], "assigned")
+
     def test_staff_status_batch_rejects_stale_selection_and_records_changes(self):
         self.login_as("admin", "admin")
         a, b = self.add_ticket(), self.add_ticket()
