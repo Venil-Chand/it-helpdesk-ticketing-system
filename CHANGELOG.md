@@ -7,6 +7,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Staff see a workload warning when active assignments differ by five or more between eligible accounts. Idle staff count as zero. Unassigned tickets and inactive accounts are excluded. No tickets move automatically.
+- Download the monthly dashboard table as UTF-8 CSV. Account visibility applies independently of search filters. Blank response averages mean no recorded measurements.
+- Regression coverage verifies bulk assignment permissions, rollback on notification errors and idempotent reassignment.
 - Staff can assign up to 50 selected tickets to active support accounts. A changed assignee or status cancels the whole batch. Assignments preserve status and record notifications and audit history.
 - Monthly performance groups visible tickets by UTC creation month for the latest 12 months with tickets. Outcomes reflect current status and average minutes exclude missing or negative first responses.
 - Browser recovery coverage now waits for the recorded retry deadline and allows time for CLI startup on busy hosts.

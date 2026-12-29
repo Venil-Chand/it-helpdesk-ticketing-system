@@ -1188,6 +1188,15 @@ def _possible_duplicates(conn):
     """)]
 
 
+def monthly_performance(username):
+    """Get the dashboard months without calculating unrelated dashboard statistics."""
+    conn = get_db()
+    try:
+        return _monthly_performance(conn, username)
+    finally:
+        conn.close()
+
+
 def _monthly_performance(conn, username):
     """Group visible tickets by creation month and report their current outcomes."""
     return [dict(row) for row in conn.execute("""
@@ -1200,6 +1209,22 @@ def _monthly_performance(conn, username):
         WHERE (? IS NULL OR t.created_by = ?) AND julianday(t.created_at) IS NOT NULL
         GROUP BY month ORDER BY month DESC LIMIT 12
     """, (username, username))]
+
+
+WORKLOAD_GAP_THRESHOLD = 5
+
+
+def _workload_gap(assignees, workload):
+    """Compare active staff only, including those with no assigned tickets."""
+    counts = {name: 0 for name in assignees}
+    for row in workload:
+        if row["owner"] in counts:
+            counts[row["owner"]] = row["tickets"]
+    if counts:
+        gap = max(counts.values()) - min(counts.values())
+        if gap >= WORKLOAD_GAP_THRESHOLD:
+            return gap
+    return None
 
 
 def _active_workload(conn):
@@ -1311,6 +1336,8 @@ def get_stats(username=None):
             params
         ).fetchone()
 
+        assignees = _assignable_users(conn) if username is None else []
+        workload = _active_workload(conn) if username is None else []
         resolution, by_priority = _resolution_stats(conn, username)
         stats = {
             "total": row["total"],
@@ -1323,8 +1350,9 @@ def get_stats(username=None):
             "response_times": _response_times(conn, username),
             "duplicates": _possible_duplicates(conn) if username is None else [],
             "monthly": _monthly_performance(conn, username),
-            "assignees": _assignable_users(conn) if username is None else [],
-            "workload": _active_workload(conn) if username is None else [],
+            "assignees": assignees,
+            "workload": workload,
+            "workload_gap": _workload_gap(assignees, workload),
             "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
         }

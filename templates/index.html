@@ -139,6 +139,7 @@
 {% if stats.monthly is defined and stats.monthly %}
     <details class="small mb-3">
         <summary>Performance by ticket creation month (UTC)</summary>
+        <a href="{{ url_for('reports.export_monthly') }}">Download monthly CSV</a>
         <div class="table-responsive">
             <table class="table table-sm">
                 <caption>Latest 12 active months. Outcomes reflect current status.</caption>
@@ -152,6 +153,12 @@
             </table>
         </div>
     </details>
+{% endif %}
+{% if stats.workload_gap is defined and stats.workload_gap %}
+    <p class="alert alert-warning py-2 small">
+        Workload gap of {{ stats.workload_gap }} active tickets between the busiest and least busy staff.
+        Review assignments below.
+    </p>
 {% endif %}
 {% if stats.workload is defined and stats.workload %}
     <details class="small mb-3">
