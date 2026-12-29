@@ -202,6 +202,20 @@ class SlaRouteTestCase(unittest.TestCase):
 # 1. SUMMARY STATISTICS
 # ---------------------------------------------------
 
+class TestWorkloadGap(SlaRouteTestCase):
+    def test_warning_includes_idle_staff_but_excludes_unassigned_and_closed(self):
+        self.login_as("admin", "admin")
+        for _ in range(4):
+            db.update_ticket(self.add_ticket(), "Open", "tech1", actor="admin")
+        self.add_ticket()
+        db.update_ticket(self.add_ticket(), "Closed", "tech1", actor="admin")
+        self.assertNotIn("Workload gap of", self.get("/"))
+        db.update_ticket(self.add_ticket(), "In Progress", "tech1", actor="admin")
+        self.assertIn("Workload gap of 5 active tickets", self.get("/"))
+        self.login_as("alice", "user")
+        self.assertNotIn("Workload gap of", self.get("/"))
+
+
 class TestMonthlyExport(SlaRouteTestCase):
     def test_monthly_csv_uses_verified_owner_and_protects_download(self):
         self.add_ticket(created_by="alice", status="Closed")

@@ -154,6 +154,12 @@
         </div>
     </details>
 {% endif %}
+{% if stats.workload_gap is defined and stats.workload_gap %}
+    <p class="alert alert-warning py-2 small">
+        Workload gap of {{ stats.workload_gap }} active tickets between the busiest and least busy staff.
+        Review assignments below.
+    </p>
+{% endif %}
 {% if stats.workload is defined and stats.workload %}
     <details class="small mb-3">
         <summary>Active workload by assignee</summary>
