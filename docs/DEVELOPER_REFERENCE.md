@@ -1219,3 +1219,5 @@ Browser recovery coverage now waits for the recorded retry deadline and allows t
 Monthly performance groups visible tickets by UTC creation month for the latest 12 months with tickets. Outcomes reflect current status and average minutes exclude missing or negative first responses.
 
 Staff can assign up to 50 selected tickets to active support accounts. A changed assignee or status cancels the whole batch. Assignments preserve status and record notifications and audit history.
+
+Regression coverage verifies bulk assignment permissions, rollback on notification errors and idempotent reassignment.

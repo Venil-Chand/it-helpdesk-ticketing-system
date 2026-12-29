@@ -203,6 +203,27 @@ class SlaRouteTestCase(unittest.TestCase):
 # ---------------------------------------------------
 
 class TestBulkStatus(SlaRouteTestCase):
+    def test_assignment_failure_rolls_back_history_and_all_owners(self):
+        a, b = self.add_ticket(), self.add_ticket()
+        with patch("database.notification_events.ticket_changed", side_effect=[None, RuntimeError]):
+            with self.assertRaises(RuntimeError):
+                db.assign_selected({a: ("Open", ""), b: ("Open", "")}, "tech1", actor="admin")
+        for key in (a, b):
+            self.assertFalse(db.get_ticket(key)["assigned_to"])
+            self.assertFalse(db.get_ticket_history(key))
+
+    def test_bulk_assignment_is_staff_only_and_repeated_assignment_is_a_noop(self):
+        key = self.add_ticket()
+        data = {"operation": "assign", "assignee": "tech1", "selection": f"{key}:Open", f"owner_{key}": ""}
+        self.login_as("alice", "user")
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertFalse(db.get_ticket(key)["assigned_to"])
+        self.login_as("admin", "admin")
+        self.client.post("/tickets/bulk-status", data=data)
+        data[f"owner_{key}"] = "tech1"
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertEqual(len(db.get_ticket_history(key)), 1)
+
     def test_staff_assignment_rejects_stale_or_ineligible_then_audits(self):
         self.login_as("admin", "admin")
         a, b = self.add_ticket(), self.add_ticket()
