@@ -1188,6 +1188,15 @@ def _possible_duplicates(conn):
     """)]
 
 
+def monthly_performance(username):
+    """Get the dashboard months without calculating unrelated dashboard statistics."""
+    conn = get_db()
+    try:
+        return _monthly_performance(conn, username)
+    finally:
+        conn.close()
+
+
 def _monthly_performance(conn, username):
     """Group visible tickets by creation month and report their current outcomes."""
     return [dict(row) for row in conn.execute("""

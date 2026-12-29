@@ -202,6 +202,22 @@ class SlaRouteTestCase(unittest.TestCase):
 # 1. SUMMARY STATISTICS
 # ---------------------------------------------------
 
+class TestMonthlyExport(SlaRouteTestCase):
+    def test_monthly_csv_uses_verified_owner_and_protects_download(self):
+        self.add_ticket(created_by="alice", status="Closed")
+        self.add_ticket(created_by="bob")
+        self.login_as("alice", "user")
+        response = self.client.get("/reports/monthly.csv?username=bob")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertEqual(rows[1:], [["2026-11", "1", "1", ""]])
+        self.login_as("admin", "admin")
+        staff = self.client.get("/reports/monthly.csv")
+        self.assertIn("2026-11,2,1,", staff.data.decode("utf-8-sig"))
+
+
 class TestBulkStatus(SlaRouteTestCase):
     def test_assignment_failure_rolls_back_history_and_all_owners(self):
         a, b = self.add_ticket(), self.add_ticket()

@@ -5,6 +5,9 @@ Routes:
     /tickets/export   GET   endpoint "reports.export_tickets"
 """
 
+import csv
+import io
+
 from flask import Blueprint, Response
 
 import database as db
@@ -15,6 +18,19 @@ from .auth import login_required
 from .ticket_filters import current_ticket_filters
 
 bp = Blueprint("reports", __name__)
+
+
+@bp.route("/reports/monthly.csv")
+@login_required
+def export_monthly():
+    """Export the same owner-scoped monthly totals as the dashboard."""
+    rows = db.monthly_performance(current_ticket_filters()["username"])
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Creation month (UTC)", "Opened", "Resolved or closed", "Average first response (min)"])
+    for row in rows:
+        writer.writerow([row["month"], row["opened"], row["completed"], row["response_minutes"]])
+    return _csv_download(output.getvalue(), "helpdesk-monthly", clock.utc_now())
 
 
 @bp.route("/tickets/export")
@@ -36,9 +52,13 @@ def export_tickets():
 
     csv_text = build_tickets_csv(tickets)
 
+    return _csv_download(csv_text, "helpdesk-tickets", now)
+
+
+def _csv_download(csv_text, prefix, now):
     # The filename is generated here, never taken from the request
     timestamp = now.strftime("%Y%m%d-%H%M%S")
-    filename = f"helpdesk-tickets-{timestamp}.csv"
+    filename = f"{prefix}-{timestamp}.csv"
 
     return Response(
         # utf-8-sig adds a byte order mark so Excel reads UTF-8 correctly

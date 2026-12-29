@@ -1221,3 +1221,5 @@ Monthly performance groups visible tickets by UTC creation month for the latest 
 Staff can assign up to 50 selected tickets to active support accounts. A changed assignee or status cancels the whole batch. Assignments preserve status and record notifications and audit history.
 
 Regression coverage verifies bulk assignment permissions, rollback on notification errors and idempotent reassignment.
+
+Download the monthly dashboard table as UTF-8 CSV. Account visibility applies independently of search filters. Blank response averages mean no recorded measurements.
