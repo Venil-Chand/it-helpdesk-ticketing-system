@@ -459,9 +459,13 @@
 {% if tickets %}
 
     {% if g.user and g.user.is_staff %}
-    <form id="bulk-status" method="post" action="{{ url_for('tickets.bulk_status') }}"
+    <form id="bulk-status" method="post" action="{{ url_for('tickets.bulk_status', page=pagination.page, **link_args) }}"
           class="d-flex gap-2 align-items-center flex-wrap mb-3">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div id="page-selection" hidden>
+            <label><input type="checkbox" id="select-visible"> Select this page</label>
+            <output id="selection-count" aria-live="polite" class="ms-2"></output>
+        </div>
         <label for="bulk-target">Set status for up to 50 selected tickets</label>
         <select class="form-select w-auto" id="bulk-target" name="status">
             <option value="">Choose status</option>

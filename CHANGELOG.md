@@ -7,6 +7,9 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Staff can select or clear tickets on the current page with an accessible selection count. Off-page and filtered-out tickets are unaffected.
+- Bulk actions return to the same dashboard search, filters and page via a locally generated URL.
+- Incomplete bulk forms explain the missing choice on the dashboard. Unsupported operations and forged status values remain invalid.
 - Staff see a workload warning when active assignments differ by five or more between eligible accounts. Idle staff count as zero. Unassigned tickets and inactive accounts are excluded. No tickets move automatically.
 - Download the monthly dashboard table as UTF-8 CSV. Account visibility applies independently of search filters. Blank response averages mean no recorded measurements.
 - Regression coverage verifies bulk assignment permissions, rollback on notification errors and idempotent reassignment.

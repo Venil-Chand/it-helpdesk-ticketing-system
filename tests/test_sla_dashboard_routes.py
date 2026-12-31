@@ -233,6 +233,37 @@ class TestMonthlyExport(SlaRouteTestCase):
 
 
 class TestBulkStatus(SlaRouteTestCase):
+    def test_bulk_redirect_retains_filters_but_rejects_external_destination(self):
+        self.login_as("admin", "admin")
+        key = self.add_ticket("Printer")
+        html = self.get("/?q=Printer&priority=High")
+        form = re.search(r'id="bulk-status"[^>]+action="([^"]+)"', html)
+        action = unescape(form.group(1))
+        self.assertEqual(parse_qs(urlparse(action).query)["q"], ["Printer"])
+        response = self.client.post(action + "&next=https://example.invalid&username=bob",
+                                    data={"status": "Closed", "selection": f"{key}:Open"})
+        location = urlparse(response.headers["Location"])
+        self.assertEqual((location.netloc, location.path), ("", "/"))
+        query = parse_qs(location.query)
+        self.assertEqual(query["q"], ["Printer"])
+        self.assertEqual(query["priority"], ["High"])
+        self.assertNotIn("next", query)
+        self.assertNotIn("username", query)
+
+    def test_incomplete_bulk_form_explains_missing_input_without_updates(self):
+        self.login_as("admin", "admin")
+        key = self.add_ticket()
+        for form, expected in [
+            ({"operation": "status", "status": "Closed"}, "Select at least one ticket"),
+            ({"selection": f"{key}:Open", "status": ""}, "Choose a status for"),
+            ({"selection": f"{key}:Open", "operation": "assign", "assignee": ""}, "Choose a staff member"),
+        ]:
+            response = self.client.post("/tickets/bulk-status", data=form, follow_redirects=True)
+            self.assertIn(expected, response.get_data(as_text=True))
+        self.assertFalse(db.get_ticket_history(key))
+        bad = {"selection": f"{key}:Open", "status": "unknown"}
+        self.assertEqual(self.client.post("/tickets/bulk-status", data=bad).status_code, 400)
+
     def test_assignment_failure_rolls_back_history_and_all_owners(self):
         a, b = self.add_ticket(), self.add_ticket()
         with patch("database.notification_events.ticket_changed", side_effect=[None, RuntimeError]):
