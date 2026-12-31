@@ -35,6 +35,19 @@ document.addEventListener("submit", function (event) {
     count.textContent = selected + " of " + boxes.length + " selected";
   }
 
+  document.getElementById("bulk-status").addEventListener("submit", function (event) {
+    const selected = boxes.filter(box => box.checked).length;
+    const assigning = event.submitter && event.submitter.value === "assign";
+    const target = document.getElementById(assigning ? "bulk-owner" : "bulk-target");
+    if (!selected || !target || !target.value) return;
+
+    const items = selected + (selected === 1 ? " ticket" : " tickets");
+    const question = assigning
+      ? "Assign " + items + " to " + target.value + "?"
+      : "Change status of " + items + " to " + target.value + "?";
+    if (!window.confirm(question)) event.preventDefault();
+  });
+
   toggle.addEventListener("change", function () {
     boxes.forEach(box => { box.checked = toggle.checked; });
     refreshSelection();
