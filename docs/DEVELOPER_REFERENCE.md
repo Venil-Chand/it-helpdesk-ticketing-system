@@ -1229,3 +1229,5 @@ Staff see a workload warning when active assignments differ by five or more betw
 Incomplete bulk forms explain the missing choice on the dashboard. Unsupported operations and forged status values remain invalid.
 
 Bulk actions return to the same dashboard search, filters and page via a locally generated URL.
+
+Staff can select or clear tickets on the current page with an accessible selection count. Off-page and filtered-out tickets are unaffected.

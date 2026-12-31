@@ -412,6 +412,33 @@ class TestSignInAndAccounts(BrowserTestCase):
 
 # ---------------------------------------------------------------------------
 
+class TestBulkSelection(BrowserTestCase):
+    def test_bulk_page_selection_changes_only_filtered_tickets(self):
+        page = self.admin_page()
+        other = self.new_ticket(page, "Unrelated printer")
+        first = self.new_ticket(page, "BatchCheck one")
+        second = self.new_ticket(page, "BatchCheck two")
+        page.goto("/?q=BatchCheck")
+        toggle = page.locator("#select-visible")
+        count = page.locator("#selection-count")
+        expect(count).to_have_text("0 of 2 selected")
+        toggle.check()
+        expect(count).to_have_text("2 of 2 selected")
+        page.locator("input[name=selection]").first.uncheck()
+        expect(count).to_have_text("1 of 2 selected")
+        self.assertTrue(toggle.evaluate("node => node.indeterminate"))
+        toggle.check()
+        toggle.uncheck()
+        expect(count).to_have_text("0 of 2 selected")
+        toggle.check()
+        page.select_option("#bulk-target", "In Progress")
+        self.submit(page, page.locator("#bulk-status button[value=status]"))
+        self.assertIn("q=BatchCheck", page.url)
+        for key, status in [(other, "Open"), (first, "In Progress"), (second, "In Progress")]:
+            row = self.server.query("SELECT status FROM tickets WHERE id = ?", (key,))
+            self.assertEqual(row[0]["status"], status)
+
+
 class TestTicketWorkflow(BrowserTestCase):
 
     def test_ticket_lifecycle_history_and_notifications(self):
