@@ -233,6 +233,23 @@ class TestMonthlyExport(SlaRouteTestCase):
 
 
 class TestBulkStatus(SlaRouteTestCase):
+    def test_bulk_redirect_retains_filters_but_rejects_external_destination(self):
+        self.login_as("admin", "admin")
+        key = self.add_ticket("Printer")
+        html = self.get("/?q=Printer&priority=High")
+        form = re.search(r'id="bulk-status"[^>]+action="([^"]+)"', html)
+        action = unescape(form.group(1))
+        self.assertEqual(parse_qs(urlparse(action).query)["q"], ["Printer"])
+        response = self.client.post(action + "&next=https://example.invalid&username=bob",
+                                    data={"status": "Closed", "selection": f"{key}:Open"})
+        location = urlparse(response.headers["Location"])
+        self.assertEqual((location.netloc, location.path), ("", "/"))
+        query = parse_qs(location.query)
+        self.assertEqual(query["q"], ["Printer"])
+        self.assertEqual(query["priority"], ["High"])
+        self.assertNotIn("next", query)
+        self.assertNotIn("username", query)
+
     def test_incomplete_bulk_form_explains_missing_input_without_updates(self):
         self.login_as("admin", "admin")
         key = self.add_ticket()

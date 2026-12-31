@@ -255,6 +255,10 @@ def ticket_detail(ticket_id):
 @bp.route("/tickets/bulk-status", methods=["POST"])
 @staff_required
 def bulk_status():
+    # Rebuild a local route. Never redirect to an arbitrary submitted URL.
+    filters = {key: request.args[key] for key in ("q", "status", "priority", "sla", "page")
+               if key in request.args}
+    destination = url_for("dashboard.index", **filters)
     status = request.form.get("status")
     choices = request.form.getlist("selection")
     operation = request.form.get("operation", "status")
@@ -262,13 +266,13 @@ def bulk_status():
         abort(400)
     if not choices:
         flash("Select at least one ticket before applying a change.", "warning")
-        return redirect(url_for("dashboard.index"))
+        return redirect(destination)
     if operation == "status" and status == "":
         flash("Choose a status for the selected tickets.", "warning")
-        return redirect(url_for("dashboard.index"))
+        return redirect(destination)
     if operation == "assign" and request.form.get("assignee") == "":
         flash("Choose a staff member for the selected tickets.", "warning")
-        return redirect(url_for("dashboard.index"))
+        return redirect(destination)
     if operation == "status" and status not in STATUSES:
         abort(400)
     selected = {}
@@ -294,14 +298,14 @@ def bulk_status():
             count = db.assign_selected(batch, assignee, actor=g.user.username)
         except db.InvalidAssigneeError:
             flash("Select an active technician or administrator.", "danger")
-            return redirect(url_for("dashboard.index"))
+            return redirect(destination)
     else:
         count = db.update_statuses(selected, status, actor=g.user.username)
     if count is None:
         flash("Selection changed. Nothing saved. Review the tickets and retry.", "warning")
     else:
         flash(f"Updated {count} tickets.", "success")
-    return redirect(url_for("dashboard.index"))
+    return redirect(destination)
 
 
 @bp.route(
