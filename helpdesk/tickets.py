@@ -258,8 +258,17 @@ def bulk_status():
     status = request.form.get("status")
     choices = request.form.getlist("selection")
     operation = request.form.get("operation", "status")
-    if operation not in ("status", "assign") or not 1 <= len(choices) <= 50:
+    if operation not in ("status", "assign") or len(choices) > 50:
         abort(400)
+    if not choices:
+        flash("Select at least one ticket before applying a change.", "warning")
+        return redirect(url_for("dashboard.index"))
+    if operation == "status" and status == "":
+        flash("Choose a status for the selected tickets.", "warning")
+        return redirect(url_for("dashboard.index"))
+    if operation == "assign" and request.form.get("assignee") == "":
+        flash("Choose a staff member for the selected tickets.", "warning")
+        return redirect(url_for("dashboard.index"))
     if operation == "status" and status not in STATUSES:
         abort(400)
     selected = {}

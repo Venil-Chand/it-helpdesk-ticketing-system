@@ -1225,3 +1225,5 @@ Regression coverage verifies bulk assignment permissions, rollback on notificati
 Download the monthly dashboard table as UTF-8 CSV. Account visibility applies independently of search filters. Blank response averages mean no recorded measurements.
 
 Staff see a workload warning when active assignments differ by five or more between eligible accounts. Idle staff count as zero. Unassigned tickets and inactive accounts are excluded. No tickets move automatically.
+
+Incomplete bulk forms explain the missing choice on the dashboard. Unsupported operations and forged status values remain invalid.
