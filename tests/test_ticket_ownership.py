@@ -274,10 +274,12 @@ class TestTicketOwnership(unittest.TestCase):
             mock_get_all.assert_not_called()
 
             # Statistics must be scoped to Alice, not the whole system
-            mock_stats_fn.assert_called_once_with(username="alice")
+            mock_stats_fn.assert_called_once_with(
+                username="alice", now=mock_page.call_args.kwargs["now"]
+            )
             mock_sla_stats_fn.assert_called_once_with(
                 username="alice",
-                now=ANY
+                now=mock_page.call_args.kwargs["now"]
             )
 
             # Inspect the ticket list passed to the template

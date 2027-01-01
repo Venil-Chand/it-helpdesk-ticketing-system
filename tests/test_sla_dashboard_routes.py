@@ -216,7 +216,32 @@ class TestWorkloadGap(SlaRouteTestCase):
         self.assertNotIn("Workload gap of", self.get("/"))
 
 
+class TestStaffExport(SlaRouteTestCase):
+    def test_staff_csv_requires_staff_and_includes_idle_users(self):
+        path = "/reports/staff.csv"
+        self.login_as("alice", "user")
+        self.assertNotIn(path, self.get("/"))
+        self.assertEqual(self.client.get(path + "?role=admin").status_code, 302)
+        self.login_as("tech1", "technician")
+        db.update_ticket(self.add_ticket(), "Open", "tech1", actor="admin")
+        self.assertIn(path, self.get("/"))
+        response = self.client.get(path)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertIn(["tech1", "1", "0", ""], rows)
+        self.assertIn(["admin", "0", "0", ""], rows)
+        self.assertNotIn("alice", [r[0] for r in rows])
+
+
 class TestMonthlyExport(SlaRouteTestCase):
+    def test_monthly_compliance_excludes_pending_untracked_and_other_owners(self):
+        self.add_one_of_each("alice")
+        self.add_ticket(created_by="bob", due=NOW - timedelta(hours=1))
+        self.login_as("alice", "user")
+        self.assertIn("33.3% (1/3)", self.get("/"))
+        self.login_as("admin", "admin")
+        self.assertIn("25.0% (1/4)", self.get("/"))
+
     def test_monthly_csv_uses_verified_owner_and_protects_download(self):
         self.add_ticket(created_by="alice", status="Closed")
         self.add_ticket(created_by="bob")
