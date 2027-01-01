@@ -178,7 +178,7 @@ def index():
     )
 
     # Statistics cover every ticket the user may see, not just this page
-    stats = db.get_stats(username=owner)
+    stats = db.get_stats(username=owner, now=now)
     sla_stats = db.get_sla_stats(username=owner, now=now)
 
     # Display the dashboard

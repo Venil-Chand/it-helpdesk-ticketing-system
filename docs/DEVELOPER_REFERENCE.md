@@ -1233,3 +1233,5 @@ Bulk actions return to the same dashboard search, filters and page via a locally
 Staff can select or clear tickets on the current page with an accessible selection count. Off-page and filtered-out tickets are unaffected.
 
 With JavaScript enabled, staff confirm the selected ticket count and target status or assignee before submission. Cancel keeps the selection.
+
+Dashboard monthly SLA compliance divides timely responses by met, breached and overdue tickets in the viewer's scope. Pending and untracked tickets are excluded.

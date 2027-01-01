@@ -1197,18 +1197,20 @@ def monthly_performance(username):
         conn.close()
 
 
-def _monthly_performance(conn, username):
+def _monthly_performance(conn, username, now=None):
     """Group visible tickets by creation month and report their current outcomes."""
-    return [dict(row) for row in conn.execute("""
-        SELECT strftime('%Y-%m', t.created_at) AS month, COUNT(*) AS opened,
-               SUM(t.status IN ('Resolved', 'Closed')) AS completed,
-               ROUND(AVG(CASE WHEN julianday(s.first_response_at) >= julianday(t.created_at)
-                              THEN julianday(s.first_response_at) - julianday(t.created_at)
-                         END) * 1440, 1) AS response_minutes
-        FROM tickets t LEFT JOIN ticket_sla s ON s.ticket_id = t.id
-        WHERE (? IS NULL OR t.created_by = ?) AND julianday(t.created_at) IS NOT NULL
+    return [dict(row) for row in conn.execute(f"""
+        SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS opened,
+               SUM(status IN ('Resolved', 'Closed')) AS completed,
+               ROUND(AVG(CASE WHEN julianday(sla_first_response_at) >= julianday(created_at)
+                              THEN julianday(sla_first_response_at) - julianday(created_at)
+                         END) * 1440, 1) AS response_minutes,
+               SUM(sla_status = 'Met') AS met,
+               SUM(sla_status IN ('Met', 'Breached', 'Overdue')) AS assessed
+        FROM {_SLA_TICKET_SOURCE}
+        WHERE (? IS NULL OR created_by = ?) AND julianday(created_at) IS NOT NULL
         GROUP BY month ORDER BY month DESC LIMIT 12
-    """, (username, username))]
+    """, (*_sla_clock(now), username, username))]
 
 
 WORKLOAD_GAP_THRESHOLD = 5
@@ -1278,7 +1280,7 @@ def _resolution_stats(conn, username):
     return {"tickets": overall["tickets"], "minutes": overall["minutes"]}, breakdown
 
 
-def get_stats(username=None):
+def get_stats(username=None, now=None):
     """
     Calculate dashboard statistics.
 
@@ -1349,7 +1351,7 @@ def get_stats(username=None):
             "resolution": resolution,
             "response_times": _response_times(conn, username),
             "duplicates": _possible_duplicates(conn) if username is None else [],
-            "monthly": _monthly_performance(conn, username),
+            "monthly": _monthly_performance(conn, username, now),
             "assignees": assignees,
             "workload": workload,
             "workload_gap": _workload_gap(assignees, workload),

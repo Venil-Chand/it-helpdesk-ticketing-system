@@ -217,6 +217,14 @@ class TestWorkloadGap(SlaRouteTestCase):
 
 
 class TestMonthlyExport(SlaRouteTestCase):
+    def test_monthly_compliance_excludes_pending_untracked_and_other_owners(self):
+        self.add_one_of_each("alice")
+        self.add_ticket(created_by="bob", due=NOW - timedelta(hours=1))
+        self.login_as("alice", "user")
+        self.assertIn("33.3% (1/3)", self.get("/"))
+        self.login_as("admin", "admin")
+        self.assertIn("25.0% (1/4)", self.get("/"))
+
     def test_monthly_csv_uses_verified_owner_and_protects_download(self):
         self.add_ticket(created_by="alice", status="Closed")
         self.add_ticket(created_by="bob")
