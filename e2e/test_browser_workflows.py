@@ -89,8 +89,11 @@ class BrowserTestCase(unittest.TestCase):
         page.on("pageerror", lambda error: self.page_problems.append(
             str(error)))
         # The admin screen asks "Deactivate ...?" through window.confirm
-        page.on("dialog", lambda dialog: dialog.accept())
+        page.on("dialog", lambda dialog: self.handle_dialog(dialog))
         return page
+
+    def handle_dialog(self, dialog):
+        dialog.accept()
 
     def count_limited_post(self, kind):
         """Restart the web process before the 6th attempt in this minute."""
@@ -413,6 +416,30 @@ class TestSignInAndAccounts(BrowserTestCase):
 # ---------------------------------------------------------------------------
 
 class TestBulkSelection(BrowserTestCase):
+    def test_bulk_page_selection_can_cancel_assignment_before_confirming(self):
+        page = self.admin_page()
+        key = self.new_ticket(page, "Assignment confirmation")
+        page.goto("/?q=Assignment+confirmation")
+        box = page.locator(f'input[name=selection][value="{key}:Open"]')
+        box.check()
+        page.select_option("#bulk-owner", ADMIN)
+        button = page.locator("#bulk-status button[value=assign]")
+        questions = []
+
+        def cancel(dialog):
+            questions.append(dialog.message)
+            dialog.dismiss()
+
+        self.handle_dialog = cancel
+        button.click()
+        expect(box).to_be_checked()
+        self.assertEqual(questions, [f"Assign 1 ticket to {ADMIN}?"])
+        self.assertFalse(self.server.query("SELECT assigned_to FROM tickets WHERE id = ?", (key,))[0]["assigned_to"])
+        self.handle_dialog = lambda dialog: dialog.accept()
+        self.submit(page, button)
+        self.assertEqual(self.server.query("SELECT assigned_to FROM tickets WHERE id = ?", (key,))[0]["assigned_to"],
+                         ADMIN)
+
     def test_bulk_page_selection_changes_only_filtered_tickets(self):
         page = self.admin_page()
         other = self.new_ticket(page, "Unrelated printer")
@@ -432,7 +459,9 @@ class TestBulkSelection(BrowserTestCase):
         expect(count).to_have_text("0 of 2 selected")
         toggle.check()
         page.select_option("#bulk-target", "In Progress")
-        self.submit(page, page.locator("#bulk-status button[value=status]"))
+        with page.expect_event("dialog") as prompt:
+            self.submit(page, page.locator("#bulk-status button[value=status]"))
+        self.assertEqual(prompt.value.message, "Change status of 2 tickets to In Progress?")
         self.assertIn("q=BatchCheck", page.url)
         for key, status in [(other, "Open"), (first, "In Progress"), (second, "In Progress")]:
             row = self.server.query("SELECT status FROM tickets WHERE id = ?", (key,))

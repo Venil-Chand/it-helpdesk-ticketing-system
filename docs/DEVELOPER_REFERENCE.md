@@ -1231,3 +1231,5 @@ Incomplete bulk forms explain the missing choice on the dashboard. Unsupported o
 Bulk actions return to the same dashboard search, filters and page via a locally generated URL.
 
 Staff can select or clear tickets on the current page with an accessible selection count. Off-page and filtered-out tickets are unaffected.
+
+With JavaScript enabled, staff confirm the selected ticket count and target status or assignee before submission. Cancel keeps the selection.
