@@ -1188,11 +1188,11 @@ def _possible_duplicates(conn):
     """)]
 
 
-def monthly_performance(username):
+def monthly_performance(username, now=None):
     """Get the dashboard months without calculating unrelated dashboard statistics."""
     conn = get_db()
     try:
-        return _monthly_performance(conn, username)
+        return _monthly_performance(conn, username, now)
     finally:
         conn.close()
 

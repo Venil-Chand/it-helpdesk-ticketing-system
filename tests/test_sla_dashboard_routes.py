@@ -242,6 +242,15 @@ class TestMonthlyExport(SlaRouteTestCase):
         self.login_as("admin", "admin")
         self.assertIn("25.0% (1/4)", self.get("/"))
 
+    def test_monthly_csv_rate_matches_scoped_dashboard(self):
+        self.add_one_of_each("alice")
+        self.add_ticket(created_by="bob", due=NOW - timedelta(hours=1))
+        self.login_as("alice", "user")
+        response = self.client.get("/reports/monthly.csv?username=bob")
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertEqual(rows[0][-3:], ["SLA met", "SLA assessed", "SLA compliance (%)"])
+        self.assertEqual(rows[1][-3:], ["1", "3", "33.3"])
+
     def test_monthly_csv_uses_verified_owner_and_protects_download(self):
         self.add_ticket(created_by="alice", status="Closed")
         self.add_ticket(created_by="bob")
@@ -251,7 +260,7 @@ class TestMonthlyExport(SlaRouteTestCase):
         self.assertIn("no-store", response.headers["Cache-Control"])
         self.assertIn("attachment", response.headers["Content-Disposition"])
         rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
-        self.assertEqual(rows[1:], [["2026-11", "1", "1", ""]])
+        self.assertEqual(rows[1:], [["2026-11", "1", "1", "", "0", "0", ""]])
         self.login_as("admin", "admin")
         staff = self.client.get("/reports/monthly.csv")
         self.assertIn("2026-11,2,1,", staff.data.decode("utf-8-sig"))

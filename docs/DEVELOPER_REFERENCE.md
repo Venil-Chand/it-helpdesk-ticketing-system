@@ -1239,3 +1239,5 @@ Dashboard monthly SLA compliance divides timely responses by met, breached and o
 Staff-only GET /reports/staff.csv lists active technicians and admins with current assignments, first resolutions credited to the original actor and mean resolution minutes (blank if none).
 
 Dashboard ownership tests verify that monthly and SLA statistics use the same timestamp and owner as the ticket page.
+
+Monthly CSV appends SLA met, assessed and compliance percentage columns using the dashboard scope and calculation. An empty percentage means no assessed responses.
