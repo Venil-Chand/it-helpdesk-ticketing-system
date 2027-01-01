@@ -1237,3 +1237,5 @@ With JavaScript enabled, staff confirm the selected ticket count and target stat
 Dashboard monthly SLA compliance divides timely responses by met, breached and overdue tickets in the viewer's scope. Pending and untracked tickets are excluded.
 
 Staff-only GET /reports/staff.csv lists active technicians and admins with current assignments, first resolutions credited to the original actor and mean resolution minutes (blank if none).
+
+Dashboard ownership tests verify that monthly and SLA statistics use the same timestamp and owner as the ticket page.
