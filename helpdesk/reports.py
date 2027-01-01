@@ -37,13 +37,17 @@ def export_staff():
 @login_required
 def export_monthly():
     """Export the same owner-scoped monthly totals as the dashboard."""
-    rows = db.monthly_performance(current_ticket_filters()["username"])
+    now = clock.utc_now()
+    rows = db.monthly_performance(current_ticket_filters()["username"], now=now)
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["Creation month (UTC)", "Opened", "Resolved or closed", "Average first response (min)"])
+    writer.writerow(["Creation month (UTC)", "Opened", "Resolved or closed", "Average first response (min)",
+                     "SLA met", "SLA assessed", "SLA compliance (%)"])
     for row in rows:
-        writer.writerow([row["month"], row["opened"], row["completed"], row["response_minutes"]])
-    return _csv_download(output.getvalue(), "helpdesk-monthly", clock.utc_now())
+        rate = f"{100 * row['met'] / row['assessed']:.1f}" if row["assessed"] else ""
+        writer.writerow([row["month"], row["opened"], row["completed"], row["response_minutes"],
+                         row["met"], row["assessed"], rate])
+    return _csv_download(output.getvalue(), "helpdesk-monthly", now)
 
 
 @bp.route("/tickets/export")
