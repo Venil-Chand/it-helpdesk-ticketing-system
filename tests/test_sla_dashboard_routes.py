@@ -217,6 +217,22 @@ class TestWorkloadGap(SlaRouteTestCase):
 
 
 class TestStaffExport(SlaRouteTestCase):
+    def test_staff_csv_credits_first_resolver_after_reassignment(self):
+        self.login_as("admin", "admin")
+        ticket = self.add_ticket()
+        db.update_ticket(ticket, "In Progress", "admin", actor="admin")
+        with self.connect() as conn:
+            conn.executemany("""
+                INSERT INTO ticket_history
+                (ticket_id, actor, action, field_name, old_value, new_value, created_at)
+                SELECT id, ?, 'status_changed', 'status', 'Open', 'Resolved',
+                       datetime(created_at, ?) FROM tickets WHERE id = ?
+            """, [("admin", "+90 minutes", ticket), ("tech1", "+30 minutes", ticket)])
+        response = self.client.get("/reports/staff.csv")
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertIn(["tech1", "0", "1", "30.0"], rows)
+        self.assertIn(["admin", "1", "0", ""], rows)
+
     def test_staff_csv_requires_staff_and_includes_idle_users(self):
         path = "/reports/staff.csv"
         self.login_as("alice", "user")
