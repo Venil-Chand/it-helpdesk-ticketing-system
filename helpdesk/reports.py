@@ -11,13 +11,26 @@ import io
 from flask import Blueprint, Response
 
 import database as db
-from csv_export import build_tickets_csv
+from csv_export import build_tickets_csv, safe_cell
 
 from . import clock
-from .auth import login_required
+from .auth import login_required, staff_required
 from .ticket_filters import current_ticket_filters
 
 bp = Blueprint("reports", __name__)
+
+
+@bp.route("/reports/staff.csv")
+@login_required
+@staff_required
+def export_staff():
+    """Download current staff workload and first resolution results."""
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Active staff", "Active assignments", "First resolutions", "Average resolution (min)"])
+    for name, active, resolved, minutes in db.staff_performance():
+        writer.writerow([safe_cell(name), active, resolved, minutes])
+    return _csv_download(output.getvalue(), "helpdesk-staff", clock.utc_now())
 
 
 @bp.route("/reports/monthly.csv")

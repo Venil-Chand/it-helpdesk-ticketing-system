@@ -7,6 +7,7 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Staff-only GET /reports/staff.csv lists active technicians and admins with current assignments, first resolutions credited to the original actor and mean resolution minutes (blank if none).
 - Dashboard monthly SLA compliance divides timely responses by met, breached and overdue tickets in the viewer's scope. Pending and untracked tickets are excluded.
 - With JavaScript enabled, staff confirm the selected ticket count and target status or assignee before submission. Cancel keeps the selection.
 - Staff can select or clear tickets on the current page with an accessible selection count. Off-page and filtered-out tickets are unaffected.

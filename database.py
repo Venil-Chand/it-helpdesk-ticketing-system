@@ -1229,6 +1229,22 @@ def _workload_gap(assignees, workload):
     return None
 
 
+def staff_performance():
+    """Pair current assignments with historical first resolutions for active staff."""
+    conn = get_db()
+    try:
+        conn.execute("BEGIN")
+        workload = {r["owner"]: r["tickets"] for r in _active_workload(conn)}
+        resolutions = {r["actor"]: r for r in _first_resolvers(conn)}
+        rows = []
+        for name in _assignable_users(conn):
+            resolved = resolutions.get(name, {})
+            rows.append((name, workload.get(name, 0), resolved.get("tickets", 0), resolved.get("minutes")))
+        return rows
+    finally:
+        conn.close()
+
+
 def _active_workload(conn):
     """Count active tickets per current assignee, including the unassigned queue."""
     return [dict(row) for row in conn.execute("""

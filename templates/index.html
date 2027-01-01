@@ -155,6 +155,9 @@
         </div>
     </details>
 {% endif %}
+{% if g.user and g.user.is_staff %}
+    <a class="small" href="{{ url_for('reports.export_staff') }}">Download active staff performance CSV</a>
+{% endif %}
 {% if stats.workload_gap is defined and stats.workload_gap %}
     <p class="alert alert-warning py-2 small">
         Workload gap of {{ stats.workload_gap }} active tickets between the busiest and least busy staff.
