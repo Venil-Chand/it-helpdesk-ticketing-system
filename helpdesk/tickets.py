@@ -252,6 +252,62 @@ def ticket_detail(ticket_id):
 # UPDATE TICKET
 # ---------------------------------------------------
 
+@bp.route("/tickets/bulk-status", methods=["POST"])
+@staff_required
+def bulk_status():
+    # Rebuild a local route. Never redirect to an arbitrary submitted URL.
+    filters = {key: request.args[key] for key in ("q", "status", "priority", "sla", "page")
+               if key in request.args}
+    destination = url_for("dashboard.index", **filters)
+    status = request.form.get("status")
+    choices = request.form.getlist("selection")
+    operation = request.form.get("operation", "status")
+    if operation not in ("status", "assign") or len(choices) > 50:
+        abort(400)
+    if not choices:
+        flash("Select at least one ticket before applying a change.", "warning")
+        return redirect(destination)
+    if operation == "status" and status == "":
+        flash("Choose a status for the selected tickets.", "warning")
+        return redirect(destination)
+    if operation == "assign" and request.form.get("assignee") == "":
+        flash("Choose a staff member for the selected tickets.", "warning")
+        return redirect(destination)
+    if operation == "status" and status not in STATUSES:
+        abort(400)
+    selected = {}
+    for choice in choices:
+        raw, _, expected = choice.partition(":")
+        if not raw.isascii() or not raw.isdigit() or len(raw) > 19 or expected not in STATUSES:
+            abort(400)
+        ticket_id = int(raw)
+        if not is_positive_integer(ticket_id) or ticket_id in selected:
+            abort(400)
+        selected[ticket_id] = expected
+    if operation == "assign":
+        assignee = request.form.get("assignee", "")
+        if not assignee or len(assignee) > validation.MAX_USERNAME_LENGTH:
+            abort(400)
+        batch = {}
+        for key, expected in selected.items():
+            owner = request.form.get(f"owner_{key}")
+            if owner is None:
+                abort(400)
+            batch[key] = (expected, owner)
+        try:
+            count = db.assign_selected(batch, assignee, actor=g.user.username)
+        except db.InvalidAssigneeError:
+            flash("Select an active technician or administrator.", "danger")
+            return redirect(destination)
+    else:
+        count = db.update_statuses(selected, status, actor=g.user.username)
+    if count is None:
+        flash("Selection changed. Nothing saved. Review the tickets and retry.", "warning")
+    else:
+        flash(f"Updated {count} tickets.", "success")
+    return redirect(destination)
+
+
 @bp.route(
     "/tickets/<int:ticket_id>/update",
     methods=["POST"]

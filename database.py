@@ -717,27 +717,29 @@ def get_assignee_problem(username):
 
 
 def get_assignable_users():
+    conn = get_db()
+    try:
+        return _assignable_users(conn)
+    finally:
+        conn.close()
+
+
+def _assignable_users(conn):
     """Usernames that may receive tickets right now, alphabetically."""
 
     roles = sorted(ASSIGNABLE_ROLES)
 
-    conn = get_db()
+    rows = conn.execute(
+        f"""
+        SELECT username FROM users
+        WHERE is_active = 1
+          AND role IN ({", ".join("?" for _ in roles)})
+        ORDER BY username
+        """,
+        roles
+    ).fetchall()
 
-    try:
-        rows = conn.execute(
-            f"""
-            SELECT username FROM users
-            WHERE is_active = 1
-              AND role IN ({", ".join("?" for _ in roles)})
-            ORDER BY username
-            """,
-            roles
-        ).fetchall()
-
-        return [row["username"] for row in rows]
-
-    finally:
-        conn.close()
+    return [row["username"] for row in rows]
 
 
 def find_ineligible_assignments(path=None):
@@ -779,6 +781,84 @@ def find_ineligible_assignments(path=None):
 # ---------------------------------------------------
 # UPDATE TICKET
 # ---------------------------------------------------
+
+def _apply_changes(conn, ticket_id, status, assigned_to, actor, changes):
+    """Apply changes and enqueue their events inside the caller's transaction."""
+    conn.execute(
+        '''
+        UPDATE tickets
+        SET status = ?,
+            assigned_to = ?,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        ''',
+        (status, assigned_to, ticket_id)
+    )
+
+    # Status and assignment are recorded as separate events
+    recorded = []
+
+    for action, field_name, old_value, new_value in changes:
+        history_id = _record_event(
+            conn, ticket_id, actor, action,
+            field_name, old_value, new_value
+        )
+        recorded.append(
+            (history_id, action, field_name, old_value, new_value)
+        )
+
+    notification_events.ticket_changed(
+        conn, ticket_id=ticket_id, actor=actor, changes=recorded
+    )
+
+
+def assign_selected(selected, assignee, *, actor):
+    """Check all expected statuses and owners before changing any assignment."""
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            problem = _assignee_problem(conn, assignee)
+            if not assignee or problem:
+                raise InvalidAssigneeError(assignee, problem or "missing assignee")
+            pending = []
+            for ticket_id, (status, owner) in selected.items():
+                row = conn.execute("SELECT status, assigned_to FROM tickets WHERE id = ?",
+                                   (ticket_id,)).fetchone()
+                if row is None or row["status"] != status or (row["assigned_to"] or "") != owner:
+                    return None
+                if owner != assignee:
+                    pending.append((ticket_id, status, owner))
+            for ticket_id, status, owner in pending:
+                action = "reassigned" if owner else "assigned"
+                changes = [(action, "assigned_to", owner or None, assignee)]
+                _apply_changes(conn, ticket_id, status, assignee, actor, changes)
+            return len(pending)
+    finally:
+        conn.close()
+
+
+def update_statuses(selected, status, *, actor):
+    """Return the change count or None if the selection is stale."""
+    conn = get_db()
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            pending = []
+            for ticket_id, expected in selected.items():
+                row = conn.execute("SELECT status, assigned_to FROM tickets WHERE id = ?",
+                                   (ticket_id,)).fetchone()
+                if row is None or row["status"] != expected:
+                    return None
+                if expected != status:
+                    pending.append((ticket_id, expected, row["assigned_to"]))
+            for ticket_id, old, assigned_to in pending:
+                changes = [("status_changed", "status", old, status)]
+                _apply_changes(conn, ticket_id, status, assigned_to, actor, changes)
+            return len(pending)
+    finally:
+        conn.close()
+
 
 def update_ticket(ticket_id, status, assigned_to, *, actor):
     """
@@ -850,32 +930,7 @@ def update_ticket(ticket_id, status, assigned_to, *, actor):
             if not changes:
                 return []
 
-            conn.execute(
-                '''
-                UPDATE tickets
-                SET status = ?,
-                    assigned_to = ?,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-                ''',
-                (status, assigned_to, ticket_id)
-            )
-
-            # Status and assignment are recorded as separate events
-            recorded = []
-
-            for action, field_name, old_value, new_value in changes:
-                history_id = _record_event(
-                    conn, ticket_id, actor, action,
-                    field_name, old_value, new_value
-                )
-                recorded.append(
-                    (history_id, action, field_name, old_value, new_value)
-                )
-
-            notification_events.ticket_changed(
-                conn, ticket_id=ticket_id, actor=actor, changes=recorded
-            )
+            _apply_changes(conn, ticket_id, status, assigned_to, actor, changes)
 
         return changes
 
@@ -1121,6 +1176,75 @@ def _response_times(conn, username):
     return dict(row)
 
 
+def _possible_duplicates(conn):
+    """Show staff the ten most recently filed pairs with matching active titles."""
+    return [dict(row) for row in conn.execute("""
+        SELECT MIN(id) AS first_id, MAX(id) AS latest_id, COUNT(*) AS tickets,
+               TRIM(title) AS title
+        FROM tickets
+        WHERE status IN ('Open', 'In Progress') AND TRIM(title) <> ''
+        GROUP BY TRIM(title) COLLATE NOCASE
+        HAVING COUNT(*) > 1 ORDER BY MAX(id) DESC LIMIT 10
+    """)]
+
+
+def monthly_performance(username, now=None):
+    """Get the dashboard months without calculating unrelated dashboard statistics."""
+    conn = get_db()
+    try:
+        return _monthly_performance(conn, username, now)
+    finally:
+        conn.close()
+
+
+def _monthly_performance(conn, username, now=None):
+    """Group visible tickets by creation month and report their current outcomes."""
+    return [dict(row) for row in conn.execute(f"""
+        SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS opened,
+               SUM(status IN ('Resolved', 'Closed')) AS completed,
+               ROUND(AVG(CASE WHEN julianday(sla_first_response_at) >= julianday(created_at)
+                              THEN julianday(sla_first_response_at) - julianday(created_at)
+                         END) * 1440, 1) AS response_minutes,
+               SUM(sla_status = 'Met') AS met,
+               SUM(sla_status IN ('Met', 'Breached', 'Overdue')) AS assessed
+        FROM {_SLA_TICKET_SOURCE}
+        WHERE (? IS NULL OR created_by = ?) AND julianday(created_at) IS NOT NULL
+        GROUP BY month ORDER BY month DESC LIMIT 12
+    """, (*_sla_clock(now), username, username))]
+
+
+WORKLOAD_GAP_THRESHOLD = 5
+
+
+def _workload_gap(assignees, workload):
+    """Compare active staff only, including those with no assigned tickets."""
+    counts = {name: 0 for name in assignees}
+    for row in workload:
+        if row["owner"] in counts:
+            counts[row["owner"]] = row["tickets"]
+    if counts:
+        gap = max(counts.values()) - min(counts.values())
+        if gap >= WORKLOAD_GAP_THRESHOLD:
+            return gap
+    return None
+
+
+def staff_performance():
+    """Pair current assignments with historical first resolutions for active staff."""
+    conn = get_db()
+    try:
+        conn.execute("BEGIN")
+        workload = {r["owner"]: r["tickets"] for r in _active_workload(conn)}
+        resolutions = {r["actor"]: r for r in _first_resolvers(conn)}
+        rows = []
+        for name in _assignable_users(conn):
+            resolved = resolutions.get(name, {})
+            rows.append((name, workload.get(name, 0), resolved.get("tickets", 0), resolved.get("minutes")))
+        return rows
+    finally:
+        conn.close()
+
+
 def _active_workload(conn):
     """Count active tickets per current assignee, including the unassigned queue."""
     return [dict(row) for row in conn.execute("""
@@ -1172,7 +1296,7 @@ def _resolution_stats(conn, username):
     return {"tickets": overall["tickets"], "minutes": overall["minutes"]}, breakdown
 
 
-def get_stats(username=None):
+def get_stats(username=None, now=None):
     """
     Calculate dashboard statistics.
 
@@ -1230,6 +1354,8 @@ def get_stats(username=None):
             params
         ).fetchone()
 
+        assignees = _assignable_users(conn) if username is None else []
+        workload = _active_workload(conn) if username is None else []
         resolution, by_priority = _resolution_stats(conn, username)
         stats = {
             "total": row["total"],
@@ -1240,7 +1366,11 @@ def get_stats(username=None):
             "reopened": _reopened_count(conn, username),
             "resolution": resolution,
             "response_times": _response_times(conn, username),
-            "workload": _active_workload(conn) if username is None else [],
+            "duplicates": _possible_duplicates(conn) if username is None else [],
+            "monthly": _monthly_performance(conn, username, now),
+            "assignees": assignees,
+            "workload": workload,
+            "workload_gap": _workload_gap(assignees, workload),
             "resolvers": _first_resolvers(conn) if username is None else [],
             "resolution_by_priority": by_priority,
         }

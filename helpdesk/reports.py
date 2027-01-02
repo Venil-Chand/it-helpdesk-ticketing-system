@@ -5,16 +5,49 @@ Routes:
     /tickets/export   GET   endpoint "reports.export_tickets"
 """
 
+import csv
+import io
+
 from flask import Blueprint, Response
 
 import database as db
-from csv_export import build_tickets_csv
+from csv_export import build_tickets_csv, safe_cell
 
 from . import clock
-from .auth import login_required
+from .auth import login_required, staff_required
 from .ticket_filters import current_ticket_filters
 
 bp = Blueprint("reports", __name__)
+
+
+@bp.route("/reports/staff.csv")
+@login_required
+@staff_required
+def export_staff():
+    """Download current staff workload and first resolution results."""
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Active staff", "Active assignments", "First resolutions", "Average resolution (min)"])
+    for name, active, resolved, minutes in db.staff_performance():
+        writer.writerow([safe_cell(name), active, resolved, minutes])
+    return _csv_download(output.getvalue(), "helpdesk-staff", clock.utc_now())
+
+
+@bp.route("/reports/monthly.csv")
+@login_required
+def export_monthly():
+    """Export the same owner-scoped monthly totals as the dashboard."""
+    now = clock.utc_now()
+    rows = db.monthly_performance(current_ticket_filters()["username"], now=now)
+    output = io.StringIO(newline="")
+    writer = csv.writer(output)
+    writer.writerow(["Creation month (UTC)", "Opened", "Resolved or closed", "Average first response (min)",
+                     "SLA met", "SLA assessed", "SLA compliance (%)"])
+    for row in rows:
+        rate = f"{100 * row['met'] / row['assessed']:.1f}" if row["assessed"] else ""
+        writer.writerow([row["month"], row["opened"], row["completed"], row["response_minutes"],
+                         row["met"], row["assessed"], rate])
+    return _csv_download(output.getvalue(), "helpdesk-monthly", now)
 
 
 @bp.route("/tickets/export")
@@ -36,9 +69,13 @@ def export_tickets():
 
     csv_text = build_tickets_csv(tickets)
 
+    return _csv_download(csv_text, "helpdesk-tickets", now)
+
+
+def _csv_download(csv_text, prefix, now):
     # The filename is generated here, never taken from the request
     timestamp = now.strftime("%Y%m%d-%H%M%S")
-    filename = f"helpdesk-tickets-{timestamp}.csv"
+    filename = f"{prefix}-{timestamp}.csv"
 
     return Response(
         # utf-8-sig adds a byte order mark so Excel reads UTF-8 correctly

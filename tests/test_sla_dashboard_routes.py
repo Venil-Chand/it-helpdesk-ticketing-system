@@ -202,6 +202,188 @@ class SlaRouteTestCase(unittest.TestCase):
 # 1. SUMMARY STATISTICS
 # ---------------------------------------------------
 
+class TestWorkloadGap(SlaRouteTestCase):
+    def test_warning_includes_idle_staff_but_excludes_unassigned_and_closed(self):
+        self.login_as("admin", "admin")
+        for _ in range(4):
+            db.update_ticket(self.add_ticket(), "Open", "tech1", actor="admin")
+        self.add_ticket()
+        db.update_ticket(self.add_ticket(), "Closed", "tech1", actor="admin")
+        self.assertNotIn("Workload gap of", self.get("/"))
+        db.update_ticket(self.add_ticket(), "In Progress", "tech1", actor="admin")
+        self.assertIn("Workload gap of 5 active tickets", self.get("/"))
+        self.login_as("alice", "user")
+        self.assertNotIn("Workload gap of", self.get("/"))
+
+
+class TestStaffExport(SlaRouteTestCase):
+    def test_staff_csv_credits_first_resolver_after_reassignment(self):
+        self.login_as("admin", "admin")
+        ticket = self.add_ticket()
+        db.update_ticket(ticket, "In Progress", "admin", actor="admin")
+        with self.connect() as conn:
+            conn.executemany("""
+                INSERT INTO ticket_history
+                (ticket_id, actor, action, field_name, old_value, new_value, created_at)
+                SELECT id, ?, 'status_changed', 'status', 'Open', 'Resolved',
+                       datetime(created_at, ?) FROM tickets WHERE id = ?
+            """, [("admin", "+90 minutes", ticket), ("tech1", "+30 minutes", ticket)])
+        response = self.client.get("/reports/staff.csv")
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertIn(["tech1", "0", "1", "30.0"], rows)
+        self.assertIn(["admin", "1", "0", ""], rows)
+
+    def test_staff_csv_requires_staff_and_includes_idle_users(self):
+        path = "/reports/staff.csv"
+        self.login_as("alice", "user")
+        self.assertNotIn(path, self.get("/"))
+        self.assertEqual(self.client.get(path + "?role=admin").status_code, 302)
+        self.login_as("tech1", "technician")
+        db.update_ticket(self.add_ticket(), "Open", "tech1", actor="admin")
+        self.assertIn(path, self.get("/"))
+        response = self.client.get(path)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertIn(["tech1", "1", "0", ""], rows)
+        self.assertIn(["admin", "0", "0", ""], rows)
+        self.assertNotIn("alice", [r[0] for r in rows])
+
+
+class TestMonthlyExport(SlaRouteTestCase):
+    def test_monthly_compliance_excludes_pending_untracked_and_other_owners(self):
+        self.add_one_of_each("alice")
+        self.add_ticket(created_by="bob", due=NOW - timedelta(hours=1))
+        self.login_as("alice", "user")
+        self.assertIn("33.3% (1/3)", self.get("/"))
+        self.login_as("admin", "admin")
+        self.assertIn("25.0% (1/4)", self.get("/"))
+
+    def test_monthly_csv_rate_matches_scoped_dashboard(self):
+        self.add_one_of_each("alice")
+        self.add_ticket(created_by="bob", due=NOW - timedelta(hours=1))
+        self.login_as("alice", "user")
+        response = self.client.get("/reports/monthly.csv?username=bob")
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertEqual(rows[0][-3:], ["SLA met", "SLA assessed", "SLA compliance (%)"])
+        self.assertEqual(rows[1][-3:], ["1", "3", "33.3"])
+
+    def test_monthly_csv_uses_verified_owner_and_protects_download(self):
+        self.add_ticket(created_by="alice", status="Closed")
+        self.add_ticket(created_by="bob")
+        self.login_as("alice", "user")
+        response = self.client.get("/reports/monthly.csv?username=bob")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertIn("attachment", response.headers["Content-Disposition"])
+        rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
+        self.assertEqual(rows[1:], [["2026-11", "1", "1", "", "0", "0", ""]])
+        self.login_as("admin", "admin")
+        staff = self.client.get("/reports/monthly.csv")
+        self.assertIn("2026-11,2,1,", staff.data.decode("utf-8-sig"))
+
+
+class TestBulkStatus(SlaRouteTestCase):
+    def test_bulk_redirect_retains_filters_but_rejects_external_destination(self):
+        self.login_as("admin", "admin")
+        key = self.add_ticket("Printer")
+        html = self.get("/?q=Printer&priority=High")
+        form = re.search(r'id="bulk-status"[^>]+action="([^"]+)"', html)
+        action = unescape(form.group(1))
+        self.assertEqual(parse_qs(urlparse(action).query)["q"], ["Printer"])
+        response = self.client.post(action + "&next=https://example.invalid&username=bob",
+                                    data={"status": "Closed", "selection": f"{key}:Open"})
+        location = urlparse(response.headers["Location"])
+        self.assertEqual((location.netloc, location.path), ("", "/"))
+        query = parse_qs(location.query)
+        self.assertEqual(query["q"], ["Printer"])
+        self.assertEqual(query["priority"], ["High"])
+        self.assertNotIn("next", query)
+        self.assertNotIn("username", query)
+
+    def test_incomplete_bulk_form_explains_missing_input_without_updates(self):
+        self.login_as("admin", "admin")
+        key = self.add_ticket()
+        for form, expected in [
+            ({"operation": "status", "status": "Closed"}, "Select at least one ticket"),
+            ({"selection": f"{key}:Open", "status": ""}, "Choose a status for"),
+            ({"selection": f"{key}:Open", "operation": "assign", "assignee": ""}, "Choose a staff member"),
+        ]:
+            response = self.client.post("/tickets/bulk-status", data=form, follow_redirects=True)
+            self.assertIn(expected, response.get_data(as_text=True))
+        self.assertFalse(db.get_ticket_history(key))
+        bad = {"selection": f"{key}:Open", "status": "unknown"}
+        self.assertEqual(self.client.post("/tickets/bulk-status", data=bad).status_code, 400)
+
+    def test_assignment_failure_rolls_back_history_and_all_owners(self):
+        a, b = self.add_ticket(), self.add_ticket()
+        with patch("database.notification_events.ticket_changed", side_effect=[None, RuntimeError]):
+            with self.assertRaises(RuntimeError):
+                db.assign_selected({a: ("Open", ""), b: ("Open", "")}, "tech1", actor="admin")
+        for key in (a, b):
+            self.assertFalse(db.get_ticket(key)["assigned_to"])
+            self.assertFalse(db.get_ticket_history(key))
+
+    def test_bulk_assignment_is_staff_only_and_repeated_assignment_is_a_noop(self):
+        key = self.add_ticket()
+        data = {"operation": "assign", "assignee": "tech1", "selection": f"{key}:Open", f"owner_{key}": ""}
+        self.login_as("alice", "user")
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertFalse(db.get_ticket(key)["assigned_to"])
+        self.login_as("admin", "admin")
+        self.client.post("/tickets/bulk-status", data=data)
+        data[f"owner_{key}"] = "tech1"
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertEqual(len(db.get_ticket_history(key)), 1)
+
+    def test_staff_assignment_rejects_stale_or_ineligible_then_audits(self):
+        self.login_as("admin", "admin")
+        a, b = self.add_ticket(), self.add_ticket()
+        self.assertIn('name="assignee"', self.get("/"))
+        data = {"operation": "assign", "assignee": "alice", "selection": [f"{a}:Open", f"{b}:Open"],
+                f"owner_{a}": "", f"owner_{b}": ""}
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertFalse(db.get_ticket(a)["assigned_to"])
+        data["assignee"] = "tech1"
+        data[f"owner_{b}"] = "admin"
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertFalse(db.get_ticket(a)["assigned_to"])
+        data[f"owner_{b}"] = ""
+        self.client.post("/tickets/bulk-status", data=data)
+        for key in (a, b):
+            self.assertEqual(db.get_ticket(key)["assigned_to"], "tech1")
+            self.assertEqual(db.get_ticket(key)["status"], "Open")
+            self.assertEqual(db.get_ticket_history(key)[0]["action"], "assigned")
+
+    def test_staff_status_batch_rejects_stale_selection_and_records_changes(self):
+        self.login_as("admin", "admin")
+        a, b = self.add_ticket(), self.add_ticket()
+        self.assertIn(f'value="{a}:Open"', self.get("/"))
+        data = {"selection": [f"{a}:Open", f"{b}:Closed"], "status": "Resolved"}
+        self.client.post("/tickets/bulk-status", data=data)
+        self.assertEqual(db.get_ticket(a)["status"], "Open")
+        data["selection"][1] = f"{b}:Open"
+        response = self.client.post("/tickets/bulk-status", data=data)
+        self.assertEqual(response.status_code, 302)
+        for key in (a, b):
+            self.assertEqual(db.get_ticket(key)["status"], "Resolved")
+            self.assertEqual(db.get_ticket_history(key)[0]["actor"], "admin")
+
+    def test_user_cannot_update_even_own_ticket(self):
+        self.login_as("alice", "user")
+        key = self.add_ticket()
+        self.client.post("/tickets/bulk-status",
+                         data={"selection": f"{key}:Open", "status": "Closed"})
+        self.assertEqual(db.get_ticket(key)["status"], "Open")
+
+    def test_failed_notification_rolls_back_entire_batch(self):
+        a, b = self.add_ticket(), self.add_ticket()
+        with patch("database.notification_events.ticket_changed", side_effect=[None, RuntimeError]):
+            with self.assertRaises(RuntimeError):
+                db.update_statuses({a: "Open", b: "Open"}, "Closed", actor="admin")
+        self.assertEqual(db.get_ticket(a)["status"], "Open")
+        self.assertFalse(db.get_ticket_history(a))
+
+
 class TestSlaSummaryCards(SlaRouteTestCase):
 
     def test_attainment_has_no_percentage_without_outcomes(self):

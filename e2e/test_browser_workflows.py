@@ -22,6 +22,7 @@ e2e/requirements.txt installed, and "playwright install chromium"):
     python -m unittest discover -s e2e -v
 """
 
+from datetime import datetime, timezone
 import csv
 import http.server
 import io
@@ -88,8 +89,11 @@ class BrowserTestCase(unittest.TestCase):
         page.on("pageerror", lambda error: self.page_problems.append(
             str(error)))
         # The admin screen asks "Deactivate ...?" through window.confirm
-        page.on("dialog", lambda dialog: dialog.accept())
+        page.on("dialog", lambda dialog: self.handle_dialog(dialog))
         return page
+
+    def handle_dialog(self, dialog):
+        dialog.accept()
 
     def count_limited_post(self, kind):
         """Restart the web process before the 6th attempt in this minute."""
@@ -410,6 +414,59 @@ class TestSignInAndAccounts(BrowserTestCase):
 
 
 # ---------------------------------------------------------------------------
+
+class TestBulkSelection(BrowserTestCase):
+    def test_bulk_page_selection_can_cancel_assignment_before_confirming(self):
+        page = self.admin_page()
+        key = self.new_ticket(page, "Assignment confirmation")
+        page.goto("/?q=Assignment+confirmation")
+        box = page.locator(f'input[name=selection][value="{key}:Open"]')
+        box.check()
+        page.select_option("#bulk-owner", ADMIN)
+        button = page.locator("#bulk-status button[value=assign]")
+        questions = []
+
+        def cancel(dialog):
+            questions.append(dialog.message)
+            dialog.dismiss()
+
+        self.handle_dialog = cancel
+        button.click()
+        expect(box).to_be_checked()
+        self.assertEqual(questions, [f"Assign 1 ticket to {ADMIN}?"])
+        self.assertFalse(self.server.query("SELECT assigned_to FROM tickets WHERE id = ?", (key,))[0]["assigned_to"])
+        self.handle_dialog = lambda dialog: dialog.accept()
+        self.submit(page, button)
+        self.assertEqual(self.server.query("SELECT assigned_to FROM tickets WHERE id = ?", (key,))[0]["assigned_to"],
+                         ADMIN)
+
+    def test_bulk_page_selection_changes_only_filtered_tickets(self):
+        page = self.admin_page()
+        other = self.new_ticket(page, "Unrelated printer")
+        first = self.new_ticket(page, "BatchCheck one")
+        second = self.new_ticket(page, "BatchCheck two")
+        page.goto("/?q=BatchCheck")
+        toggle = page.locator("#select-visible")
+        count = page.locator("#selection-count")
+        expect(count).to_have_text("0 of 2 selected")
+        toggle.check()
+        expect(count).to_have_text("2 of 2 selected")
+        page.locator("input[name=selection]").first.uncheck()
+        expect(count).to_have_text("1 of 2 selected")
+        self.assertTrue(toggle.evaluate("node => node.indeterminate"))
+        toggle.check()
+        toggle.uncheck()
+        expect(count).to_have_text("0 of 2 selected")
+        toggle.check()
+        page.select_option("#bulk-target", "In Progress")
+        with page.expect_event("dialog") as prompt:
+            self.submit(page, page.locator("#bulk-status button[value=status]"))
+        self.assertEqual(prompt.value.message, "Change status of 2 tickets to In Progress?")
+        self.assertIn("q=BatchCheck", page.url)
+        for key, status in [(other, "Open"), (first, "In Progress"), (second, "In Progress")]:
+            row = self.server.query("SELECT status FROM tickets WHERE id = ?", (key,))
+            self.assertEqual(row[0]["status"], status)
+
 
 class TestTicketWorkflow(BrowserTestCase):
 
@@ -749,8 +806,9 @@ class TestNotificationRecovery(BrowserTestCase):
         notification_id = self.queue_one_notification("Flaky relay")
         smtp = FakeSmtpServer("451 4.3.0 please try again later")
         self.addCleanup(smtp.close)
-        env = smtp.env(NOTIFICATION_RETRY_BASE_SECONDS=1,
-                       NOTIFICATION_RETRY_MAX_SECONDS=1,
+        # Leave enough time to launch the second Flask process on busy CI hosts.
+        env = smtp.env(NOTIFICATION_RETRY_BASE_SECONDS=10,
+                       NOTIFICATION_RETRY_MAX_SECONDS=10,
                        NOTIFICATION_MAX_ATTEMPTS=2)
 
         # First attempt: a temporary refusal schedules a delayed retry
@@ -769,7 +827,10 @@ class TestNotificationRecovery(BrowserTestCase):
             first_retry_at)
 
         # Second refusal reaches the attempt limit: permanently failed
-        time.sleep(1.5)
+        due = datetime.fromisoformat(first_retry_at.replace("Z", "+00:00"))
+        delay = (due - datetime.now(timezone.utc)).total_seconds()
+        self.assertLessEqual(delay, 10)
+        time.sleep(max(0, delay) + 0.1)
         self.server.send_notifications(env=env)
         row = self.notification(notification_id)
         self.assertEqual((row["status"], row["attempts"]), ("failed", 2),

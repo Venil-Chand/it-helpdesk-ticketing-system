@@ -1209,3 +1209,37 @@ Show staff the number of Open and In Progress tickets per assignee, including th
 Average minutes to first response use visible tickets with recorded SLA responses at or after creation.
 
 Response SLA attainment divides Met by Met plus Breached plus Overdue for visible tickets. Pending and untracked cases are excluded.
+
+Staff can compare first and latest active tickets for ten recent matching titles. SQLite NOCASE ignores ASCII case and TRIM removes surrounding spaces. No tickets are merged.
+
+Staff may update up to 50 selected ticket statuses together. A missing ticket or changed status cancels the batch. Assignments stay intact and events share a transaction.
+
+Browser recovery coverage now waits for the recorded retry deadline and allows time for CLI startup on busy hosts.
+
+Monthly performance groups visible tickets by UTC creation month for the latest 12 months with tickets. Outcomes reflect current status and average minutes exclude missing or negative first responses.
+
+Staff can assign up to 50 selected tickets to active support accounts. A changed assignee or status cancels the whole batch. Assignments preserve status and record notifications and audit history.
+
+Regression coverage verifies bulk assignment permissions, rollback on notification errors and idempotent reassignment.
+
+Download the monthly dashboard table as UTF-8 CSV. Account visibility applies independently of search filters. Blank response averages mean no recorded measurements.
+
+Staff see a workload warning when active assignments differ by five or more between eligible accounts. Idle staff count as zero. Unassigned tickets and inactive accounts are excluded. No tickets move automatically.
+
+Incomplete bulk forms explain the missing choice on the dashboard. Unsupported operations and forged status values remain invalid.
+
+Bulk actions return to the same dashboard search, filters and page via a locally generated URL.
+
+Staff can select or clear tickets on the current page with an accessible selection count. Off-page and filtered-out tickets are unaffected.
+
+With JavaScript enabled, staff confirm the selected ticket count and target status or assignee before submission. Cancel keeps the selection.
+
+Dashboard monthly SLA compliance divides timely responses by met, breached and overdue tickets in the viewer's scope. Pending and untracked tickets are excluded.
+
+Staff-only GET /reports/staff.csv lists active technicians and admins with current assignments, first resolutions credited to the original actor and mean resolution minutes (blank if none).
+
+Dashboard ownership tests verify that monthly and SLA statistics use the same timestamp and owner as the ticket page.
+
+Monthly CSV appends SLA met, assessed and compliance percentage columns using the dashboard scope and calculation. An empty percentage means no assessed responses.
+
+Staff CSV regression coverage separates current assignments from first resolution credit when resolution events arrive out of order.
