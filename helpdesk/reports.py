@@ -20,6 +20,10 @@ from .ticket_filters import current_ticket_filters
 bp = Blueprint("reports", __name__)
 
 
+def _sla_rate(met, assessed):
+    return f"{100 * met / assessed:.1f}" if assessed else ""
+
+
 @bp.route("/reports/staff.csv")
 @login_required
 @staff_required
@@ -27,10 +31,13 @@ def export_staff():
     """Download current staff workload and first resolution results."""
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["Active staff", "Active assignments", "First resolutions", "Average resolution (min)"])
-    for name, active, resolved, minutes in db.staff_performance():
-        writer.writerow([safe_cell(name), active, resolved, minutes])
-    return _csv_download(output.getvalue(), "helpdesk-staff", clock.utc_now())
+    now = clock.utc_now()
+    writer.writerow(["Active staff", "Active assignments", "First resolutions", "Average resolution (min)",
+                     "Currently assigned SLA met", "Currently assigned SLA assessed",
+                     "Currently assigned SLA compliance (%)"])
+    for name, active, resolved, minutes, met, assessed in db.staff_performance(now):
+        writer.writerow([safe_cell(name), active, resolved, minutes, met, assessed, _sla_rate(met, assessed)])
+    return _csv_download(output.getvalue(), "helpdesk-staff", now)
 
 
 @bp.route("/reports/monthly.csv")
@@ -44,7 +51,7 @@ def export_monthly():
     writer.writerow(["Creation month (UTC)", "Opened", "Resolved or closed", "Average first response (min)",
                      "SLA met", "SLA assessed", "SLA compliance (%)"])
     for row in rows:
-        rate = f"{100 * row['met'] / row['assessed']:.1f}" if row["assessed"] else ""
+        rate = _sla_rate(row["met"], row["assessed"])
         writer.writerow([row["month"], row["opened"], row["completed"], row["response_minutes"],
                          row["met"], row["assessed"], rate])
     return _csv_download(output.getvalue(), "helpdesk-monthly", now)

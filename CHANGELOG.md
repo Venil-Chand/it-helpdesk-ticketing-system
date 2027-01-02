@@ -7,6 +7,8 @@ follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Staff reporting tests cover role spoofing, reassigned closed tickets and the distinction between zero compliance and an empty sample.
+- Staff CSV includes first-response SLA outcomes for all currently assigned tickets, including closed tickets. The rate follows reassignment and does not identify the responder. Unassessed rates are blank.
 - Staff CSV regression coverage separates current assignments from first resolution credit when resolution events arrive out of order.
 - Monthly CSV appends SLA met, assessed and compliance percentage columns using the dashboard scope and calculation. An empty percentage means no assessed responses.
 - Dashboard ownership tests verify that monthly and SLA statistics use the same timestamp and owner as the ticket page.
