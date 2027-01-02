@@ -230,8 +230,19 @@ class TestStaffExport(SlaRouteTestCase):
             """, [("admin", "+90 minutes", ticket), ("tech1", "+30 minutes", ticket)])
         response = self.client.get("/reports/staff.csv")
         rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
-        self.assertIn(["tech1", "0", "1", "30.0"], rows)
-        self.assertIn(["admin", "1", "0", ""], rows)
+        self.assertIn(["tech1", "0", "1", "30.0", "0", "0", ""], rows)
+        self.assertIn(["admin", "1", "0", "", "0", "0", ""], rows)
+
+    def test_staff_csv_includes_assessed_assignments_only(self):
+        self.login_as("admin", "admin")
+        for ticket in self.add_one_of_each("alice").values():
+            db.update_ticket(ticket, "Open", "tech1", actor="admin")
+        response = self.client.get("/reports/staff.csv")
+        rows = csv.DictReader(io.StringIO(response.data.decode("utf-8-sig")))
+        tech = next(row for row in rows if row["Active staff"] == "tech1")
+        self.assertEqual(tech["Currently assigned SLA met"], "1")
+        self.assertEqual(tech["Currently assigned SLA assessed"], "3")
+        self.assertEqual(tech["Currently assigned SLA compliance (%)"], "33.3")
 
     def test_staff_csv_requires_staff_and_includes_idle_users(self):
         path = "/reports/staff.csv"
@@ -244,8 +255,8 @@ class TestStaffExport(SlaRouteTestCase):
         response = self.client.get(path)
         self.assertIn("no-store", response.headers["Cache-Control"])
         rows = list(csv.reader(io.StringIO(response.data.decode("utf-8-sig"))))
-        self.assertIn(["tech1", "1", "0", ""], rows)
-        self.assertIn(["admin", "0", "0", ""], rows)
+        self.assertIn(["tech1", "1", "0", "", "0", "0", ""], rows)
+        self.assertIn(["admin", "0", "0", "", "0", "0", ""], rows)
         self.assertNotIn("alice", [r[0] for r in rows])
 
 

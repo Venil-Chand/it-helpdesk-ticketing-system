@@ -1243,3 +1243,5 @@ Dashboard ownership tests verify that monthly and SLA statistics use the same ti
 Monthly CSV appends SLA met, assessed and compliance percentage columns using the dashboard scope and calculation. An empty percentage means no assessed responses.
 
 Staff CSV regression coverage separates current assignments from first resolution credit when resolution events arrive out of order.
+
+Staff CSV includes first-response SLA outcomes for all currently assigned tickets, including closed tickets. The rate follows reassignment and does not identify the responder. Unassessed rates are blank.

@@ -1229,17 +1229,27 @@ def _workload_gap(assignees, workload):
     return None
 
 
-def staff_performance():
+def staff_performance(now=None):
     """Pair current assignments with historical first resolutions for active staff."""
     conn = get_db()
     try:
         conn.execute("BEGIN")
         workload = {r["owner"]: r["tickets"] for r in _active_workload(conn)}
+        # Assignment scope includes closed tickets. The responder may be someone else.
+        compliance = {row["assigned_to"]: row for row in conn.execute(f"""
+            SELECT assigned_to, SUM(sla_status = 'Met') AS met,
+                   SUM(sla_status IN ('Met', 'Breached', 'Overdue')) AS assessed
+            FROM {_SLA_TICKET_SOURCE}
+            WHERE assigned_to IS NOT NULL
+            GROUP BY assigned_to
+        """, _sla_clock(now))}
         resolutions = {r["actor"]: r for r in _first_resolvers(conn)}
         rows = []
         for name in _assignable_users(conn):
             resolved = resolutions.get(name, {})
-            rows.append((name, workload.get(name, 0), resolved.get("tickets", 0), resolved.get("minutes")))
+            sla = compliance.get(name)
+            rows.append((name, workload.get(name, 0), resolved.get("tickets", 0), resolved.get("minutes"),
+                         sla["met"] if sla else 0, sla["assessed"] if sla else 0))
         return rows
     finally:
         conn.close()
