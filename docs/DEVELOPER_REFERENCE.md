@@ -1245,3 +1245,5 @@ Monthly CSV appends SLA met, assessed and compliance percentage columns using th
 Staff CSV regression coverage separates current assignments from first resolution credit when resolution events arrive out of order.
 
 Staff CSV includes first-response SLA outcomes for all currently assigned tickets, including closed tickets. The rate follows reassignment and does not identify the responder. Unassessed rates are blank.
+
+Staff reporting tests cover role spoofing, reassigned closed tickets and the distinction between zero compliance and an empty sample.

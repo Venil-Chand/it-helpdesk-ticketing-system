@@ -244,6 +244,23 @@ class TestStaffExport(SlaRouteTestCase):
         self.assertEqual(tech["Currently assigned SLA assessed"], "3")
         self.assertEqual(tech["Currently assigned SLA compliance (%)"], "33.3")
 
+    def test_closed_ticket_compliance_follows_assignment_and_requires_staff(self):
+        ticket = self.add_ticket(due=NOW - timedelta(minutes=5))
+        db.update_ticket(ticket, "Open", "tech1", actor="admin")
+        db.update_ticket(ticket, "Closed", "admin", actor="admin")
+        self.add_ticket(due=NOW - timedelta(minutes=10))
+        path = "/reports/staff.csv?username=admin&role=technician"
+        self.login_as("alice", "user")
+        denied = self.client.get(path)
+        self.assertEqual(denied.status_code, 302)
+        self.assertNotIn(b"Currently assigned SLA", denied.data)
+        self.login_as("tech1", "technician")
+        response = self.client.get(path)
+        rows = csv.DictReader(io.StringIO(response.data.decode("utf-8-sig")))
+        rates = {row["Active staff"]: row["Currently assigned SLA compliance (%)"] for row in rows}
+        self.assertEqual(rates["admin"], "0.0")
+        self.assertEqual(rates["tech1"], "")
+
     def test_staff_csv_requires_staff_and_includes_idle_users(self):
         path = "/reports/staff.csv"
         self.login_as("alice", "user")
